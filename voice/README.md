@@ -39,7 +39,7 @@ Follow-ups within 10 minutes continue the same Claude conversation (`--resume`).
 Settings (env vars): `ELEVENLABS_VOICE_ID` (default George `JBFqnCBsd6RMkjVDRZzb`),
 `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_STT_MODEL`, `VA_CLAUDE_MODEL` (forces a model; unset,
 `route.py` picks `haiku` for short questions and `sonnet` for everything else),
-`VA_SESSION_TTL`, `VA_OUT_DIR`, `ELEVENLABS_ENV_FILE`.
+`VA_SESSION_TTL`, `VA_OUT_DIR`, `ELEVENLABS_ENV_FILE`, `VA_PYTHON` (interpreter; see `pyenv.sh`), `VA_CLAUDE_CWD` (where `claude -p` starts, default `/root`).
 
 ## Tasker setup (one time, on the phone)
 

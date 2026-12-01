@@ -569,7 +569,7 @@ def va(tmp_path):
     (tmp_path / "stub").mkdir()
     (tmp_path / "stream.jsonl").write_text("\n".join(FIXTURE) + "\n")
     env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path / "home"), "ELEVENLABS_API_KEY": "dummy",
-           "VA_PYTHON": sys.executable,
+           "VA_PYTHON": sys.executable, "VA_CLAUDE_CWD": str(tmp_path),
            "VA_OUT_DIR": str(tmp_path / "out"), "VA_PROMPT_FILE": str(tmp_path / "prompt.json"),
            "STUB_LOG": str(tmp_path / "stub"), "STUB_STREAM": str(tmp_path / "stream.jsonl")}
 

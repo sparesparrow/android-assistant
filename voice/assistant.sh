@@ -134,7 +134,7 @@ ask_claude() {  # $1 = resume session id or empty; summary JSON -> $TMP/summary,
   sys=$(jq -r '.content' "$PROMPT_FILE")
   sys=${sys//\{\{current_time\}\}/$now}
   [ -n "$1" ] && args+=(--resume "$1")
-  { rc=0; (cd /root && claude -p "$TEXT" "${args[@]}" \
+  { rc=0; (cd "${VA_CLAUDE_CWD:-/root}" && claude -p "$TEXT" "${args[@]}" \
       --model "$CLAUDE_MODEL" --output-format stream-json --verbose --include-partial-messages \
       --permission-mode dontAsk --strict-mcp-config --mcp-config "${MCP_CONFIGS[@]}" \
       --setting-sources project,local --tools "WebSearch,WebFetch" \
