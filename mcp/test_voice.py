@@ -556,7 +556,7 @@ def va(tmp_path):
     on assistant.sh's PATH). Logs, state and the turn lock stay in tmp_path."""
     v = tmp_path / "voice"
     v.mkdir()
-    for f in ("assistant.sh", "pyenv.sh", "route.py", "stream_speak.py", "audio.env", "mcp.json", "mcp.cliphist.json"):
+    for f in ("assistant.sh", "pyenv.sh", "keyenv.sh", "route.py", "stream_speak.py", "audio.env", "mcp.json", "mcp.cliphist.json"):
         (v / f).write_bytes((VOICE / f).read_bytes())
         (v / f).chmod(0o755)
     bindir = tmp_path / "home" / ".local" / "bin"

@@ -35,8 +35,9 @@ ElevenLabs after quota_exceeded or an auth error for ENGINE_COOLDOWN_QUOTA secon
 ENGINE_COOLDOWN=0 turns cooldowns off. ElevenLabs requests time out after ELEVENLABS_TIMEOUT
 seconds (default 20).
 
-The SDK reads ELEVENLABS_API_KEY from the environment. If it is not set, the key is loaded
-from ELEVENLABS_ENV_FILE (default /root/mia/apps/rpi-backend/.env.local). Never printed.
+The SDK reads ELEVENLABS_API_KEY from the environment. If it is not set, load_key() reads it,
+in the same order as keyenv.sh: ELEVENLABS_ENV_FILE if set, ~/.config/android-assistant/env
+(ANDROID_ASSISTANT_ENV), then the old mia location with a warning. Never printed.
 """
 import json
 import os
@@ -47,10 +48,42 @@ import sys
 import tempfile
 import time
 
-from dotenv import load_dotenv
+LEGACY_ENV_FILE = "/root/mia/apps/rpi-backend/.env.local"
+_KEY_LINE = re.compile(r"^\s*(?:export\s+)?ELEVENLABS_API_KEY=(.*)$")
 
-if not os.environ.get("ELEVENLABS_API_KEY"):
-    load_dotenv(os.environ.get("ELEVENLABS_ENV_FILE", "/root/mia/apps/rpi-backend/.env.local"))
+
+def _env_value(path):
+    """The last ELEVENLABS_API_KEY=... in path, quotes and CR stripped; "" if none or unreadable."""
+    try:
+        lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+    except OSError:
+        return ""
+    vals = [m.group(1) for m in map(_KEY_LINE.match, lines) if m]
+    return re.sub(r"[\r\"']", "", vals[-1]) if vals else ""
+
+
+def load_key(env=os.environ, warn=sys.stderr):
+    """Put ELEVENLABS_API_KEY into env from the first file that has it (see the module doc).
+    Returns the source ("environment" or a path), or "" if no key was found. The key itself is
+    never written anywhere but env."""
+    if env.get("ELEVENLABS_API_KEY"):
+        return "environment"
+    own = env.get("ANDROID_ASSISTANT_ENV") or os.path.expanduser("~/.config/android-assistant/env")
+    legacy = env.get("VA_LEGACY_ENV_FILE") or LEGACY_ENV_FILE
+    explicit = env.get("ELEVENLABS_ENV_FILE", "")
+    for path in [p for p in (explicit, own, legacy) if p]:
+        key = _env_value(path)
+        if not key:
+            continue
+        env["ELEVENLABS_API_KEY"] = key
+        if path == legacy and path != explicit and warn:
+            print(f"warning: ElevenLabs key read from the old mia location {legacy}; "
+                  f"run phone/set-elevenlabs-key.sh to move it to {own}", file=warn)
+        return path
+    return ""
+
+
+load_key()
 
 STT_MODEL = os.environ.get("ELEVENLABS_STT_MODEL", "scribe_v2")
 TTS_MODEL = os.environ.get("ELEVENLABS_TTS_MODEL", "eleven_flash_v2_5")

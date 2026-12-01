@@ -26,7 +26,7 @@ Follow-ups within 10 minutes continue the same Claude conversation (`--resume`).
 | `/root/voice-assistant/assistant.sh` | The pipeline. `--text "..."` skips STT for testing. |
 | `/data/data/com.termux/files/home/.termux/tasker/voice-assistant.sh` | Termux:Tasker entry point (Termux `~/.termux/tasker/`). |
 | `/root/mcp-prompts/data/prompts/voice-intelligence/phone-voice-assistant.json` | System prompt: reply style and safety rules. `{{current_time}}` is filled in by the script. |
-| `/root/mia/apps/rpi-backend/.env.local` | `ELEVENLABS_API_KEY` (set up by `elevenlabs onboard`). Never commit or print. |
+| `~/.config/android-assistant/env` | `ELEVENLABS_API_KEY`, mode 0600, written by `phone/set-elevenlabs-key.sh`. Looked up by `keyenv.sh` and `eleven.py` in this order: the environment, `ELEVENLABS_ENV_FILE`, this file, then the old `/root/mia/apps/rpi-backend/.env.local` (with a warning in the log). Never commit or print. |
 | `logs/assistant.log` | Transcripts, replies, errors. |
 | `logs/latency.log` | One line per turn, also on failure: outcome, model, mode, ms since the recording ended for STT done, first text token (after any tool calls), first audio (player started), done. No text. |
 | `mcp.json` | The only MCP servers the voice turn's `claude -p` loads (android-assistant, mcp-prompts). |

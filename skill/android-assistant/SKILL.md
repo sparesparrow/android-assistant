@@ -18,7 +18,7 @@ pieces together. The code lives in `/root/android-assistant/`; `/root/phone` and
 | Health, mic/speaker server, voice trigger, native shell | `phone-services` (`/root/android-assistant/phone/`) | `phone-services status/ensure/...` |
 | Voice turn: record → STT → Claude → TTS → speaker | `/root/android-assistant/voice/` (`listen.sh`, `assistant.sh`, `eleven.py`) | HTTP `127.0.0.1:8780` `/listen`, `/ask` |
 | Trigger | Tasker (default digital assistant, Quick Settings tile, widget) | HTTP Request to `/listen` |
-| Speech | ElevenLabs Python SDK (`eleven.py`) | key in `/root/mia/apps/rpi-backend/.env.local`, never printed |
+| Speech | ElevenLabs Python SDK (`eleven.py`) | key in `~/.config/android-assistant/env` (0600, `phone/set-elevenlabs-key.sh`; the old mia `.env.local` still works with a warning), never printed |
 | Agents `phone`, `gemini`, `deepseek`, `kimi`, `grok`, `chatgpt`, `perplexity` | `/root/android-assistant/agents/*.md` → `~/.claude/agents` | `claude --agent <name> -p`, subagents, Tasker "Agent <name>" |
 | Tasker → agent | Termux `RUN_COMMAND` → `~/.termux/tasker/agent-<name>` → ssh 127.0.0.1:8023 into PRoot → `run-agent.sh` | `references/agents.md` |
 | Persona and knowledge | mcp-prompts: `phone-voice-assistant`, `android-proot-phone-ops`, `openclaw-home-command-interpreter`, `gemini-advisor-brief`, `phone-agent-handoff` | `mcp__mcp-prompts__*` |
