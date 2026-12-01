@@ -17,13 +17,7 @@ OUT=${VA_OUT_DIR:-/sdcard/VoiceAssistant}
 IN=$OUT/listen.wav
 MAX=${VA_LISTEN_MAX:-20}        # seconds of speech at most
 WAIT=${VA_LISTEN_WAIT:-8}       # seconds to wait for speech to start
-set -a; . "$HERE/audio.env"; set +a   # PULSE_*, AUDIODRIVER, VA_REC_SILENCE, VA_BEEP
-mkdir -p "$OUT" "$HERE/logs" "$HERE/state"
-beep() { play -q -n synth "$1" sine "$2" vol "${VA_BEEP##* }" 2>/dev/null || true; }
-ms() { date +%s%3N; }
-# Stage for the Tasker panel (GET /status): one word in state/phase, replaced atomically.
-PHASE_FILE=${VA_PHASE_FILE:-$HERE/state/phase}
-phase() { printf '%s\n' "$1" >"$PHASE_FILE.$$" && mv -f "$PHASE_FILE.$$" "$PHASE_FILE" || true; }
+# Arguments first: a bad --wav fails before anything is created or recorded.
 ARGS=() WAV="" STT_ONLY=0
 while [ $# -gt 0 ]; do
   case $1 in
@@ -33,6 +27,13 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+set -a; . "$HERE/audio.env"; set +a   # PULSE_*, AUDIODRIVER, VA_REC_SILENCE, VA_BEEP
+mkdir -p "$OUT" "$HERE/logs" "$HERE/state"
+beep() { play -q -n synth "$1" sine "$2" vol "${VA_BEEP##* }" 2>/dev/null || true; }
+ms() { date +%s%3N; }
+# Stage for the Tasker panel (GET /status): one word in state/phase, replaced atomically.
+PHASE_FILE=${VA_PHASE_FILE:-$HERE/state/phase}
+phase() { printf '%s\n' "$1" >"$PHASE_FILE.$$" && mv -f "$PHASE_FILE.$$" "$PHASE_FILE" || true; }
 
 # One turn at a time. http_trigger.py already holds the lock for us (VA_TURN_LOCKED=1).
 if [ -z "${VA_TURN_LOCKED:-}" ]; then
