@@ -240,6 +240,7 @@ def test_assistant_transcribe_only_prints_text_without_claude(tmp_path):
     shutil.copy(voice / "assistant.sh", d)
     shutil.copy(voice / "route.py", d)
     shutil.copy(voice / "pyenv.sh", d)
+    shutil.copy(voice / "keyenv.sh", d)
     (d / "eleven.py").write_text('#!/bin/bash\ncat "$FAKE_STT"\n')
     (d / "eleven.py").chmod(0o755)
     bin_ = tmp_path / "bin"

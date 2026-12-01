@@ -22,7 +22,6 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-ENV_FILE=${ELEVENLABS_ENV_FILE:-/root/mia/apps/rpi-backend/.env.local}
 OUT_DIR=${VA_OUT_DIR:-/sdcard/VoiceAssistant}
 VOICE_ID=${ELEVENLABS_VOICE_ID:-JBFqnCBsd6RMkjVDRZzb}
 TTS_MODEL=${ELEVENLABS_TTS_MODEL:-eleven_flash_v2_5}
@@ -82,10 +81,8 @@ if [ "$SPEAK" = 1 ]; then
 fi
 
 # --- key (read from the env file, never printed) ----------------------------
-if [ -z "${ELEVENLABS_API_KEY:-}" ] && [ -f "$ENV_FILE" ]; then
-  ELEVENLABS_API_KEY=$(sed -n 's/^[[:space:]]*\(export[[:space:]]\+\)\?ELEVENLABS_API_KEY=//p' "$ENV_FILE" | tail -n1 | tr -d "\r\"'")
-fi
-[ -n "${ELEVENLABS_API_KEY:-}" ] || die "ELEVENLABS_API_KEY is not set (looked in $ENV_FILE)"
+. "$HERE/keyenv.sh"
+va_load_eleven_key 2>>"$LOG" || die "ElevenLabs key not found (set it with phone/set-elevenlabs-key.sh)"
 export ELEVENLABS_API_KEY ELEVENLABS_STT_MODEL="$STT_MODEL" ELEVENLABS_TTS_MODEL="$TTS_MODEL" ELEVENLABS_VOICE_ID="$VOICE_ID"
 ELEVEN="$HERE/eleven.py"   # ElevenLabs SDK: speech-to-text and text-to-speech
 
