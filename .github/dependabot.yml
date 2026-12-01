@@ -1,0 +1,20 @@
+# Keep the MCP Python SDK and the other runtime dependencies patched (mcp-prompts#143).
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /mcp
+    schedule: {interval: weekly}
+    groups:
+      mcp-runtime:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: pip
+    directory: /voice
+    schedule: {interval: weekly}
+    groups:
+      voice-runtime:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: monthly}

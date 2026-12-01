@@ -8,6 +8,25 @@ tarball, the two skill bundles and `SHA256SUMS`.
 
 ## [Unreleased]
 
+### Added
+- `tasker-edit.py collisions`: other enabled profiles on the assistant gesture (Event 201); the
+  import scripts report them (#4).
+- Claude Panel: a picked template decides the route without the 30–95 s router call; jobs record
+  `route_by` (#5).
+- `docs/security.md`: the decisions for mcp-prompts#143; `mcp/test_injection.py`; Dependabot for
+  the MCP SDK and the voice dependencies.
+
+### Changed
+- The ElevenLabs key lives in `~/.config/android-assistant/env` (0600); the old mia `.env.local`
+  still works with a warning (#2).
+- The voice turn's mcp-prompts runs with `--profile android-automation,voice-home --read-only` (#3).
+- Screen dumps (`screen`, `act`, `scroll`, `open`) start with a line saying their text is untrusted data.
+- The voice scripts pick their Python with `voice/pyenv.sh` (`VA_PYTHON`) instead of a hard-coded
+  mia virtualenv; `VA_CLAUDE_CWD` sets where `claude -p` starts.
+
+### Fixed
+- Voice latency times are clamped at 0 when the wall clock steps back.
+
 ## [0.1.0] - 2026-12-01
 
 The first release since the project left cliphist-android (`assistant/`) for its own repository.
