@@ -25,6 +25,11 @@ Claude Panel router (../router, mcp-prompts templates -> Claude Code here -> dra
                                           assistant turn); see /status
   GET  /status also has draft, dispatch and jobs; a finished job is spoken + notified
 
+Event bus (mcp-prompts#140):
+  POST /event {kind, pkg|source_pkg, title, text, id, when} -> publishes one event on MQTT
+                                          phone/events/<kind> (phone/event-pub.py schema). Tasker
+                                          profiles call it; agents only read the bus (wait_event).
+
 Listens on 127.0.0.1 only. Every request except /health needs header X-Token with the
 value in state/http-token (created on first start, mode 600). One turn runs at a time:
 the lock (turnlock.py, state/turn.lock) is shared with the MCP tools speak/listen.
@@ -275,6 +280,55 @@ def load_token():
 TOKEN = load_token()
 
 
+_EVENT_PUB = None
+TASKER_UNSET = __import__("re").compile(r"^%[A-Za-z_][A-Za-z0-9_]*(\(\))?$")   # an unset Tasker variable
+
+
+def _event_pub():
+    """phone/event-pub.py (the schema and the mosquitto_pub command), loaded once."""
+    global _EVENT_PUB
+    if _EVENT_PUB is None:
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "phone", "event-pub.py")
+        spec = importlib.util.spec_from_file_location("event_pub", os.path.normpath(path))
+        _EVENT_PUB = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_EVENT_PUB)
+    return _EVENT_PUB
+
+
+def _run_publish(argv, **kw):
+    return subprocess.run(argv, capture_output=True, text=True, timeout=10, **kw)
+
+
+def publish_event(data: dict) -> tuple[int, str]:
+    """(status, text) for POST /event. Tasker hands over an unset variable as its own name
+    (%evtprm3): such a field counts as empty. Event text is untrusted data; it is only passed on."""
+    ep = _event_pub()
+    fields = {}
+    for key, src in (("source_pkg", ("source_pkg", "pkg")), ("title", ("title",)), ("text", ("text",)),
+                     ("id", ("id",))):
+        v = next((data[s] for s in src if s in data), "")
+        if v is None:
+            v = ""
+        if not isinstance(v, (str, int)) or isinstance(v, bool):
+            return 400, f"{key} must be a string"
+        v = str(v)
+        fields[key] = "" if TASKER_UNSET.match(v.strip()) else v
+    when = data.get("when")
+    try:
+        when = int(when) if when not in (None, "") and not TASKER_UNSET.match(str(when)) else None
+        ev = ep.build_event(str(data.get("kind") or ""), when=when, **fields)
+    except (ValueError, TypeError) as e:
+        return 400, f"bad event: {e}"
+    try:
+        p = _run_publish(ep.command(ev))
+    except (OSError, subprocess.SubprocessError) as e:
+        return 502, f"publish failed: {e}"
+    if p.returncode != 0:
+        return 502, f"publish failed: {(p.stderr or p.stdout or '').strip()[-200:]}"
+    return 200, f"published {ep.PREFIX}{ev['kind']}"
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, code, text, ctype="text/plain"):
         body = (text + "\n").encode()
@@ -323,12 +377,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         url = urlparse(self.path)
-        if url.path not in ("/ask", "/listen", "/stop", "/dictate", "/draft", "/dispatch"):
+        if url.path not in ("/ask", "/listen", "/stop", "/dictate", "/draft", "/dispatch", "/event"):
             return self.reply(404, "not found")
         if not self.authorized():
             return
         if url.path == "/stop":
             return self.reply(200, stop_turn())
+        if url.path == "/event":
+            data = self.json_body()
+            if data is None:
+                return
+            return self.reply(*publish_event(data))
         query = parse_qs(url.query)
         if url.path == "/draft":
             data = self.json_body()
