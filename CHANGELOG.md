@@ -8,6 +8,11 @@ tarball, the two skill bundles and `SHA256SUMS`.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-01
+
+Closes every open android-assistant issue except the ChatGPT driver recalibration (#26), and the
+security backlog mcp-prompts#143.
+
 ### Added
 - `tasker-edit.py collisions`: other enabled profiles on the assistant gesture (Event 201); the
   import scripts report them (#4).
@@ -15,6 +20,9 @@ tarball, the two skill bundles and `SHA256SUMS`.
   `route_by` (#5).
 - `docs/security.md`: the decisions for mcp-prompts#143; `mcp/test_injection.py`; Dependabot for
   the MCP SDK and the voice dependencies.
+- Live app-agent eval: `app-eval.sh run --pr OWNER/REPO#N` gives every app real work, a review of a
+  public pull request; private repos, credential files and secret-like strings are refused before
+  anything is sent, and each whole reply is kept for the caller to post (#42, supersedes #25).
 
 ### Changed
 - The ElevenLabs key lives in `~/.config/android-assistant/env` (0600); the old mia `.env.local`
@@ -26,6 +34,8 @@ tarball, the two skill bundles and `SHA256SUMS`.
 
 ### Fixed
 - Voice latency times are clamped at 0 when the wall clock steps back.
+- The AI-app drivers name a locked phone or a dark screen instead of a misleading UI error, refuse
+  to start on one, and the eval tags it as environment (#41).
 
 ## [0.1.0] - 2026-12-01
 
@@ -74,5 +84,6 @@ The first release since the project left cliphist-android (`assistant/`) for its
 - Redaction covers more token formats before exports reach the notebook.
 - MQTT direct publishing only for the contract's four light topics.
 
-[Unreleased]: https://github.com/sparesparrow/android-assistant/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/sparesparrow/android-assistant/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/sparesparrow/android-assistant/releases/tag/v0.2.0
 [0.1.0]: https://github.com/sparesparrow/android-assistant/releases/tag/v0.1.0
