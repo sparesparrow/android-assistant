@@ -1,6 +1,7 @@
 {"mcpServers": {
   "android-assistant": {"type": "stdio", "command": "/root/android-assistant/mcp/.venv/bin/python",
                         "args": ["/root/android-assistant/mcp/server.py"], "env": {}},
-  "mcp-prompts": {"type": "stdio", "command": "/usr/local/bin/mcp-prompts", "args": [],
+  "mcp-prompts": {"type": "stdio", "command": "/usr/local/bin/mcp-prompts",
+                  "args": ["--profile", "android-automation,voice-home", "--read-only"],
                   "env": {"PROMPTS_DIR": "/root/mcp-prompts/data/prompts"}}
 }}
