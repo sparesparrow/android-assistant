@@ -242,7 +242,8 @@ def main(argv=None):
                 sp.wait()  # error: assistant.sh decides (retry only if nothing was played)
     except Exception as e:  # never leave assistant.sh without a summary
         print(f"stream_speak: {type(e).__name__}: {e}", file=sys.stderr)
-    rel = lambda t: None if t is None else t - a.t0_ms  # noqa: E731
+    # Wall-clock ms, like assistant.sh's date +%s%3N; an NTP step back can make t < t0: clamp.
+    rel = lambda t: None if t is None else max(0, t - a.t0_ms)  # noqa: E731
     print(json.dumps({
         "result": reply, "is_error": bool(result.get("is_error")) or not reply,
         "session_id": result.get("session_id"), "t_first_token": rel(first_token),

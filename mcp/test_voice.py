@@ -861,3 +861,16 @@ def test_pyenv_va_python_override_wins():
 def test_pyenv_va_python_falls_back_to_an_interpreter():
     py = _va_python({})
     assert py and os.access(py, os.X_OK)
+
+
+def test_stream_speak_clamps_times_before_t0(monkeypatch, capsys):
+    """A wall-clock step back (NTP on a fresh CI VM gave -152 ms) never yields a negative time."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("stream_speak_clamp", VOICE / "stream_speak.py")
+    ss = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ss)
+    monkeypatch.setattr(ss, "parse", lambda lines, cb: ({"result": "Hi.", "session_id": "s"}, 900))
+    monkeypatch.setattr(sys, "argv", ["stream_speak.py", "--t0-ms", "1000"])
+    monkeypatch.setattr(sys, "stdin", io.StringIO(""))
+    ss.main()
+    assert json.loads(capsys.readouterr().out)["t_first_token"] == 0

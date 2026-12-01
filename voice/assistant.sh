@@ -49,7 +49,8 @@ phase() { printf '%s\n' "$1" >"$PHASE_FILE.$$" && mv -f "$PHASE_FILE.$$" "$PHASE
 latency() {  # $1 = outcome: ok | tts_fallback | claude_failed | error
   local tok rel_t
   tok=$(jq -r '.t_first_token // empty' <<<"$out" 2>/dev/null || true)
-  rel_t() { [ -n "$1" ] && echo $(( $1 - T0 )) || echo -; }
+  # wall-clock ms: a clock step back (NTP) can make a time precede T0; clamp at 0
+  rel_t() { [ -n "$1" ] && { local d=$(( $1 - T0 )); echo $(( d < 0 ? 0 : d )); } || echo -; }
   printf '%s outcome=%s model=%s mode=%s t_rec_end=0 t_stt_done=%s t_first_token=%s t_first_audio=%s t_done=%s\n' \
     "$(date '+%F %T')" "$1" "${CLAUDE_MODEL:--}" "$([ "$SPEAK" = 1 ] && echo speak || echo mp3)" \
     "$(rel_t "$T_STT")" "${tok:--}" "${T_AUDIO:--}" "$(rel_t "$(ms)")" >>"$HERE/logs/latency.log"
@@ -189,7 +190,7 @@ if [ -n "$SAY" ]; then
   MP3="$OUT_DIR/reply-$(date +%Y%m%d-%H%M%S).mp3"
   printf '%s' "$SAY" | "$ELEVEN" tts "$MP3" 2>>"$LOG" || { rm -f "$MP3"; die "text-to-speech failed (see log)"; }
   if [ "$SPEAK" = 1 ]; then
-    [ -n "$T_AUDIO" ] || T_AUDIO=$(( $(ms) - T0 ))   # as play starts
+    [ -n "$T_AUDIO" ] || { T_AUDIO=$(( $(ms) - T0 )); [ "$T_AUDIO" -ge 0 ] || T_AUDIO=0; }   # as play starts
     phase speaking
     play -q "$MP3" 2>>"$LOG" || log "playback failed: $MP3"
   fi
