@@ -593,6 +593,7 @@ def read_sources(app: str, ns: list[dict], pages: int = 12) -> list[str]:
     return out or sources(ns)
 
 
+@gemini.needs_unlocked
 def reply(app: str) -> dict | str:
     """The answer currently on screen in `app`; an error string if the app is not in front.
     For reply_via="copy" apps, the newest answer is copied when its Copy button is shown."""
@@ -858,6 +859,7 @@ def _dump(d: str | None, name: str, ns: list[dict]) -> None:
             json.dump(ns, f, ensure_ascii=False, indent=0)
 
 
+@gemini.needs_unlocked
 def ask(app: str, prompt: str, mode: str = "", send_it: bool = True, wait_s: int = 0,
         log=print, dump: str | None = None) -> dict:
     app = resolve_app(app)
