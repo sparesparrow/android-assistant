@@ -852,7 +852,10 @@ def wait_reply(app: str, prompt: str, wait_s: int, step: float = 3.0) -> list[di
             continue
         b = find(_own(app, ns), jump, exact=True) if jump else None
         if b is not None:          # the chat stayed on the prompt echo: go to the newest text
-            tap(*clickable_at(ns, b))
+            if gemini.on_nav_bar(*clickable_at(ns, b)):
+                _scroll_to_end(app, ns)    # drawn under the nav bar: a tap there is Back
+            else:
+                tap(*clickable_at(ns, b))
             time.sleep(1.0)
             try:
                 ns = nodes()
