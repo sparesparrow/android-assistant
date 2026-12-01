@@ -523,6 +523,26 @@ def test_mcp_json_matches_init_and_has_no_secrets():
     assert envs <= {"PROMPTS_DIR"}
 
 
+# The prompts the voice persona and the home interpreter load in a turn (issue #3).
+VOICE_TURN_PROMPTS = ("phone-voice-assistant", "android-proot-phone-ops", "openclaw-home-command-interpreter")
+
+
+def test_mcp_json_serves_only_the_voice_profiles_read_only():
+    args = json.loads((VOICE / "mcp.json").read_text())["mcpServers"]["mcp-prompts"]["args"]
+    assert args == ["--profile", "android-automation,voice-home", "--read-only"]
+
+
+@pytest.mark.skipif(not os.access("/usr/local/bin/mcp-prompts", os.X_OK) or not Path("/root/mcp-prompts/data/prompts").is_dir(),
+                    reason="mcp-prompts or its library not installed")
+def test_voice_profiles_serve_the_turn_prompts():
+    cfg = json.loads((VOICE / "mcp.json").read_text())["mcpServers"]["mcp-prompts"]
+    p = subprocess.run([cfg["command"], "catalog", *cfg["args"][:2]], capture_output=True, text=True,
+                       env={**os.environ, **cfg["env"]}, timeout=60)
+    ids = {line.split()[0] for line in p.stdout.splitlines() if line.startswith("  ") and line.split()}
+    assert set(VOICE_TURN_PROMPTS) <= ids, p.stdout[-500:]
+    assert len(ids) <= 31
+
+
 # ---------------------------------------------------------------- assistant.sh / listen.sh (stubbed)
 STUB_ELEVEN = """#!/bin/sh
 case $1 in
