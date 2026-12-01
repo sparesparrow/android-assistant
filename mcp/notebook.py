@@ -286,6 +286,7 @@ def collect_reply(prompt: str, max_swipes: int = 25) -> str:
 
 
 # ------------------------------------------------------------------ actions
+@g.needs_unlocked
 def ask(prompt: str, notebook: str = "", send_it: bool = True, wait_s: int = 60,
         save_note: bool = False, full: bool = False, log=print) -> dict:
     prompt = prompt.strip()
@@ -326,6 +327,7 @@ def ask(prompt: str, notebook: str = "", send_it: bool = True, wait_s: int = 60,
     return out
 
 
+@g.needs_unlocked
 def add_source(content: str, notebook: str = "", confirm: bool = True, log=print) -> dict:
     """Share text or a link into the notebook as a source (share sheet -> Select a Notebook)."""
     content = content.strip()
@@ -373,6 +375,7 @@ def resolve_studio(output: str) -> str:
                       "quiz, infographic, report")
 
 
+@g.needs_unlocked
 def studio(output: str, notebook: str = "", log=print) -> dict:
     key = resolve_studio(output)
     ns = tab(open_notebook(notebook), "studio")
@@ -391,6 +394,7 @@ def studio(output: str, notebook: str = "", log=print) -> dict:
             "screen": "; ".join(label(n) for n in ns if n.get("pkg") == PKG and label(n))[:400]}
 
 
+@g.needs_unlocked
 def read(notebook: str = "", which: str = "chat") -> str:
     """Visible text of a notebook tab (chat, sources or studio); opens the notebook first."""
     if which not in ("chat", "sources", "studio"):

@@ -206,7 +206,7 @@ def tag_for(step: str, error: str) -> str:
         return "gate"
     if e.startswith("the app declined") or re.search(r"not logged in|login required|sign in", e):
         return "service"
-    if re.search(r"droid \w+ failed|device offline|no devices|adb|connection refused|screen is locked", e):
+    if re.search(r"droid \w+ failed|device offline|no devices|adb|connection refused|screen is locked|phone is locked|screen is off", e):
         return "environment"
     if re.search(r"timed? ?out|timeout|still generating|no reply within|did not finish", e):
         return "timing"

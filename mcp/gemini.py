@@ -15,6 +15,7 @@ Labels are matched in Czech and English so a UI language switch does not break i
 """
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -109,6 +110,47 @@ def _droid(*args: str, timeout: int = 40) -> str:
     if p.returncode != 0:
         raise GeminiError(f"droid {args[0]} failed: {(p.stderr or p.stdout).strip()[-300:]}")
     return p.stdout
+
+
+def lock_reason(state: str | None = None) -> str:
+    """'' when the screen is on and unlocked; otherwise why the drivers cannot work. state is the
+    output of the dumpsys greps below (read from the phone when None)."""
+    if state is None:
+        try:
+            state = _droid("sh", "dumpsys power | grep -m1 mWakefulness=; dumpsys window | grep -m1 -E "
+                                 "'isKeyguardShowing|mShowingLockscreen|mDreamingLockscreen'", timeout=20)
+        except (GeminiError, OSError, subprocess.SubprocessError):
+            return ""                       # cannot tell: let the driver report its own error
+    if re.search(r"mWakefulness=(Asleep|Dozing|Dreaming)", state):
+        return "the screen is off"
+    if re.search(r"isKeyguardShowing=true|mShowingLockscreen=true|mDreamingLockscreen=true", state):
+        return "the phone is locked"
+    return ""
+
+
+def needs_unlocked(fn):
+    """For driver entry points: refuse to start on a locked phone or a dark screen, and when a
+    step fails, say so if the phone locked meanwhile (the 5-minute screen timeout can fire during
+    a run, since launching an app and sharing text are not user activity). The UI error alone
+    ("no Copy button", "no composer") would point at the driver instead of the lock screen."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kw):
+        why = lock_reason()
+        if why:
+            raise _lock_error(fn, f"{why}: unlock it and try again; nothing was done")
+        try:
+            return fn(*args, **kw)
+        except GeminiError as e:
+            why = lock_reason()
+            if why:
+                raise _lock_error(fn, f"{why} during the run (screen timeout?); the step that failed: {e}") from e
+            raise
+    return wrapper
+
+
+def _lock_error(fn, msg: str) -> GeminiError:
+    cls = fn.__globals__.get("ChatbotError", GeminiError)   # chatbots raises its own subclass
+    return cls(msg)
 
 
 def nodes() -> list[dict]:
@@ -316,6 +358,7 @@ def read_aloud(ns: list[dict]) -> bool:
     return True
 
 
+@needs_unlocked
 def ask(prompt: str, tool: str = "", send_it: bool = True, wait_s: int = 0,
         start_research: bool = True, speak: bool = False, log=print) -> dict:
     prompt = prompt.strip()
