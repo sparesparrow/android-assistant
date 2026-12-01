@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Python syntax and pyflakes (ruff E9,F)
+        run: pipx run ruff check --select E9,F --output-format github .
+      - name: Shell script syntax (bash -n)
+        run: scripts/check-shell.sh
+      - name: Skill frontmatter
+        run: python3 scripts/check-skills.py
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            mcp/requirements.txt
+            voice/requirements.txt
+      - name: Install dependencies
+        # faster-whisper is an optional offline STT fallback; the tests stub it.
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r mcp/requirements.txt
+          grep -v '^faster-whisper' voice/requirements.txt > /tmp/voice-req.txt
+          python -m pip install -r /tmp/voice-req.txt
+      - name: Tests (offline, against fixtures/)
+        working-directory: mcp
+        run: python -m pytest -q -p no:cacheprovider

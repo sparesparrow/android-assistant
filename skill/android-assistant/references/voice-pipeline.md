@@ -61,7 +61,7 @@ Tasker is the default digital assistant: `settings put secure assistant` and
 `net.dinglisch.android.taskerm/com.joaomgcd.taskerm.assistant.ServiceVoiceInteractionTasker`.
 The previous values are in `/root/phone/logs/assistant-before.txt`.
 
-Import the profile with `assistant/phone/tasker/import-claude-listen.sh`, then tap YES twice
+Import the profile with `/root/android-assistant/phone/tasker/import-claude-listen.sh`, then tap YES twice
 on Tasker's own "Import Data" dialog. The script writes the XML (it holds the token), starts
 Tasker's `ActivityImportTaskerDataFromXml` on it, waits for `autobackup.xml` to change, and
 deletes the file. What gets imported:
@@ -89,7 +89,7 @@ Scene **Claude Panel** (`phone/tasker/build-claude-panel.py`, imported by
 The trigger endpoints are `/dictate`, `/templates`, `/repos`, `/draft` and `/dispatch`;
 `/status` also carries `draft`, `dispatch` and `jobs`.
 
-- The code is in `assistant/router/`: `prompts.py` (JSON-RPC over stdio to `mcp-prompts`,
+- The code is in `/root/android-assistant/router/`: `prompts.py` (JSON-RPC over stdio to `mcp-prompts`,
   falling back to the JSON files), `router.py`, `repos.json` and `say.sh`.
 - The templates are in mcp-prompts `data/prompts/panel/`. Tasker XML knowledge is in
   `cross-platform/tasker-scene-xml`.

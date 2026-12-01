@@ -37,7 +37,8 @@ SESSION_FILE=$HERE/state/session
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$LOG"; printf '%s\n' "$*" >&2; }
 
 export PATH="$HOME/.local/bin:$PATH"
-PY=/root/mia-venv/bin/python
+. "$HERE/pyenv.sh"
+PY=$(va_python)
 ms() { date +%s%3N; }
 T0=${VA_T0_MS:-$(ms)}   # listen.sh passes the time the recording ended
 T_STT="" T_AUDIO="" CLAUDE_MODEL="" SPEAK=0 out=""
@@ -133,7 +134,7 @@ ask_claude() {  # $1 = resume session id or empty; summary JSON -> $TMP/summary,
   sys=$(jq -r '.content' "$PROMPT_FILE")
   sys=${sys//\{\{current_time\}\}/$now}
   [ -n "$1" ] && args+=(--resume "$1")
-  { rc=0; (cd /root && claude -p "$TEXT" "${args[@]}" \
+  { rc=0; (cd "${VA_CLAUDE_CWD:-/root}" && claude -p "$TEXT" "${args[@]}" \
       --model "$CLAUDE_MODEL" --output-format stream-json --verbose --include-partial-messages \
       --permission-mode dontAsk --strict-mcp-config --mcp-config "${MCP_CONFIGS[@]}" \
       --setting-sources project,local --tools "WebSearch,WebFetch" \

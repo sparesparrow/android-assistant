@@ -1,6 +1,6 @@
 ---
 name: android-control
-description: Operate the Android phone this Claude Code runs on (Termux/PRoot, rooted with Magisk). Read the screen via uiautomator, tap/type/swipe/keys, take screenshots, open apps and URLs/intents, and hand off to Tasker. Use whenever the user asks to do something in an Android app (WhatsApp, Settings, any app), to look at the phone screen, to automate the phone, or to send something through a phone app.
+description: Low-level control of the Android phone this Claude Code runs on (Termux/PRoot, rooted with Magisk) through the droid CLI over adb - uiautomator dumps, tap/type/swipe/keys, screenshots, intents, am/pm/dumpsys, and setting up or debugging the adb link. Use in interactive sessions when the android-assistant MCP tools do not cover a step, when they are unavailable or failing, to inspect a screen in detail, or to recalibrate an app driver. For ordinary phone tasks prefer the android-assistant skill and its tools.
 ---
 
 # Android control
@@ -46,17 +46,22 @@ Rules:
 - If the screen shows a lock screen, a password or 2FA prompt, stop and ask.
 
 ## Tasker
-- **Tasker → Claude**: a Tasker profile (event: notification, app opened, time, boot) runs a *Termux:Tasker* action
-  `~/.termux/tasker/claude-task.sh "<prompt>"`, which runs `proot-distro login debian -- claude -p "<prompt>"` headless.
-- **Claude → Tasker**: run a named Tasker task with
-  `$D sh "am broadcast -a net.dinglisch.android.tasker.ACTION_TASK --es task_name '<Task>'"` (needs Tasker ▸ Preferences ▸ Misc ▸ Allow External Access),
-  or install `tasker-mcp` (github.com/dceluis/tasker-mcp) to expose Tasker tasks as MCP tools.
-- Keep Remote Control alive: a boot profile (or Termux:Boot) running `tmux new -d 'proot-distro login debian -- claude rc'`.
-
-## Heavier option
-For long sessions, the Android-MCP server (github.com/CursorTouch/Android-MCP: Snapshot/Click/Type/Swipe tools over adb + uiautomator dump) runs fine in this PRoot against `127.0.0.1:5555` once the adb backend works; this skill stays useful for setup, intents, root, Tasker and the safety rules.
+- **Claude → Tasker**: prefer the MCP tool `run_tasker_task` (it asks for the user's yes with a
+  confirmation token). By hand: `$D sh "am broadcast -a net.dinglisch.android.tasker.ACTION_TASK --es task_name '<Task>'"`
+  (needs Tasker ▸ Preferences ▸ Misc ▸ Allow External Access). Ask first, as for any action with effects.
+- **Tasker → Claude**: Tasker tasks "Agent <name>" run a Claude Code agent through Termux
+  `RUN_COMMAND` → `~/.termux/tasker/agent-<name>` → ssh into this PRoot → `run-agent.sh`; the voice
+  trigger is an HTTP request to `127.0.0.1:8780/listen`. Both are set up by the android-assistant
+  repo (`agents/install.sh`, `phone/tasker/import-*.sh`); see the `android-assistant` skill,
+  `references/agents.md` and `references/voice-pipeline.md`.
+- **Editing Tasker's config**: `/root/android-assistant/phone/tasker/tasker-edit.py` (root writes ask
+  for a typed `yes` on the terminal). Imports go through Tasker's own YES dialog
+  (`phone/tasker/tasker-import.sh`).
 
 ## Higher level
-For Gemini (second opinion, Deep Research, images, read aloud), Termux/Android commands like
-recording, and the `phone` / `gemini` Claude Code agents (`claude --agent`, Tasker tasks),
-use the `android-assistant` skill and its MCP tools; this skill stays the low-level fallback.
+The `android-assistant` skill and its MCP server (`mcp__android-assistant__*`) are the main
+interface: screen/act/open with verification, notifications, Tasker and MQTT behind confirmation
+tokens, phone events, speech, the Gemini/Notebook and other AI-app drivers, and the `phone` /
+advisor agents. They work in `claude -p`, agents and the voice turn, which have no Bash. Use this
+skill when those tools do not cover a step, to set up or debug the adb link, or to recalibrate a
+driver.

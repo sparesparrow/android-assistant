@@ -1,0 +1,59 @@
+# Changelog
+
+All notable changes to android-assistant. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/). A release is cut by pushing a tag `vX.Y.Z` that matches
+`VERSION`; `.github/workflows/release.yml` runs CI and publishes the GitHub release with the source
+tarball, the two skill bundles and `SHA256SUMS`.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-01
+
+The first release since the project left cliphist-android (`assistant/`) for its own repository.
+
+### Added
+- **MCP server `android-assistant`** (`mcp/server.py`), 20 tools: `phone_status`, `screen`, `act`,
+  `scroll`, `open`, `notify`, `run_tasker_task`, `mqtt_publish`, `wait_event`, `speak`, `listen`,
+  `phone_command`, `ask_gemini`, `gemini_reply`, `ask_ai`, `ai_reply`, `notebook_ask`,
+  `notebook_add_source`, `notebook_studio`, `notebook_read`. Sending, Tasker and MQTT writes
+  outside the light topics need a confirmation token.
+- **AI-app drivers** for Gemini, Gemini Notebooks (NotebookLM), DeepSeek, Kimi, Grok, ChatGPT and
+  Perplexity, tested offline against recorded UI dumps in `mcp/fixtures/`.
+- **Claude Code agents** `phone`, `gemini`, `deepseek`, `kimi`, `grok`, `chatgpt`, `perplexity`,
+  with `run-agent.sh` (one-screen lock) and Tasker "Agent <name>" tasks over a forced-command sshd.
+- **Voice pipeline**: assistant gesture → Tasker → HTTP trigger → ElevenLabs STT → `claude -p` →
+  ElevenLabs TTS, with fallbacks (Edge neural voices, Android TTS, espeak-ng, offline whisper) and
+  a cooldown for remote engines that fail; clipboard history in voice turns once cliphist is set up.
+- **Phone event bus**: `wait_event` and `phone/event-pub.py` on MQTT `phone/events/<kind>`
+  (mcp-prompts#140).
+- **Remote access**: `mcp/remote.py` serves `phone_status`, `screen` and `notify` over MCP
+  Streamable HTTP on the tailnet, behind a bearer token and a Host allowlist (mcp-prompts#141).
+- **Agent browser**: Chromium in the PRoot on the VNC desktop with its own profile, and an
+  injection eval (mcp-prompts#144).
+- **Live app-agent eval** (`agents/app-eval.sh`, `mcp/app_eval.py`) that re-runs the drivers after
+  app updates (mcp-prompts#142).
+- **Claude Panel** Tasker scene and router that turns a spoken request into a Claude Code job.
+- `scripts/register-cliphist-mcp.sh` registers the cliphist MCP server for normal sessions.
+- CI on every push and pull request: ruff (syntax and pyflakes), `bash -n` on every shell script,
+  a skill and agent consistency check (`scripts/check-skills.py`), and the offline test suite.
+- Release workflow and `scripts/build-release.sh`; MIT license.
+
+### Changed
+- The `android-assistant` skill: description cut to the 1024-character Agent Skills limit, paths
+  point at `/root/android-assistant/` instead of the old `assistant/` location, it covers all seven
+  agents, the event bus, agent browser, remote access and app eval, and says when to use
+  `android-control` instead.
+- The `android-control` skill is the low-level fallback; its stale Tasker advice
+  (`claude-task.sh`, tasker-mcp, Android-MCP) is replaced by the tools this repo ships.
+
+### Fixed
+- `droid type` and `act(type)` type diacritics and emoji without Termux:API (#1).
+- Advisor agents read replies with `scroll`, never `act`; drivers never tap an answer's Share
+  button as the share consent; notebook waits until the answer stops generating.
+- No `su` in agent paths; `tasker-edit.py` root writes need a typed yes.
+- Redaction covers more token formats before exports reach the notebook.
+- MQTT direct publishing only for the contract's four light topics.
+
+[Unreleased]: https://github.com/sparesparrow/android-assistant/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/sparesparrow/android-assistant/releases/tag/v0.1.0

@@ -48,7 +48,7 @@ The prompt never touches a command line (stdin all the way), so quoting cannot b
 3. Same path without Tasker: `phone-services native 'echo q | ~/.termux/tasker/agent-gemini'`.
 4. `/root/phone/logs/agents.log`: start/end, rc and claude's stderr.
 5. The agent alone: `echo q | run-agent.sh gemini` or `claude --agent gemini -p "q"`.
-6. The tool alone: `assistant/mcp/.venv/bin/python assistant/mcp/gemini.py "q" --no-send`.
+6. The tool alone: `/root/android-assistant/mcp/.venv/bin/python /root/android-assistant/mcp/gemini.py "q" --no-send`.
 
 `PermitRootLogin forced-commands-only` only honours `command=` in authorized_keys, not
 `ForceCommand`; install.sh writes both. Never `pkill -f sshd...` from a shell whose own command
@@ -56,7 +56,7 @@ line contains the pattern; stop it by `/root/phone/state/proot-sshd.pid`.
 
 ## Adding an agent
 
-1. Write `assistant/agents/<name>.md` (frontmatter `name`, `description`, `tools`, `model`);
+1. Write `/root/android-assistant/agents/<name>.md` (frontmatter `name`, `description`, `tools`, `model`);
    name `[a-z0-9-]+`. List MCP tools explicitly; the report follows `phone-agent-handoff`.
 2. `install.sh` (symlink + Termux wrapper), then `import-claude-agents.sh` (new Tasker task;
    add a dialog hint to `HINTS` in build-claude-agents.py).

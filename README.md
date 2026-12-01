@@ -14,6 +14,7 @@ The prompts and scenarios that drive this stack ship in [mcp-prompts](https://gi
 | `phone/` | Phone services:<br>• the adb loopback, the mic/speaker PulseAudio bundle, the native Termux ssh bridge, the watchdog (`phone-services`);<br>• `notif-wait.py`, which waits for a notification;<br>• `tasker/`: `tasker-edit.py` edits Tasker's config directly, plus task and scene builders and importers. |
 | `voice/` | The hands-free voice pipeline: the assistant gesture → Tasker → an HTTP trigger on 127.0.0.1:8780 → ElevenLabs STT → `claude -p` with these MCP tools → ElevenLabs TTS. |
 | `browser/` | The agent browser (`agent-browser`): a Chromium in the PRoot on the VNC desktop, with its own profile and DevTools on 127.0.0.1:9223, driven by Playwright MCP. `eval-injection.sh` checks that planted page instructions are not followed. |
+| `scripts/` | `register-cliphist-mcp.sh`, the CI checks (`check-skills.py`, `check-shell.sh`) and `build-release.sh`. |
 | `router/` | The Claude Panel router, which turns a spoken or typed coding request into a Claude Code job in one of the repos in `repos.json`. |
 
 Clipboard history is not part of this repo. It belongs to [cliphist-android](https://github.com/sparesparrow/cliphist-android) and its own MCP server, and this repo used to live inside that one as `assistant/`.
@@ -81,11 +82,28 @@ mcp/.venv/bin/python mcp/remote.py --host 100.x.y.z --allowed-hosts phone.tailne
 The desktop side (`claude mcp add --transport http …`) and the matching mcp-prompts server are in
 [docs/10, Remote use over Tailscale](https://github.com/sparesparrow/mcp-prompts/blob/main/docs/10-android-automation.md#remote-use-over-tailscale).
 
-## Tests
+## Tests and CI
 
 ```bash
-cd mcp && .venv/bin/python -m pytest -q
+cd mcp && .venv/bin/python -m pytest -q      # offline, against recorded UI dumps in fixtures/
+python3 scripts/check-skills.py              # skills and agents match the tools server.py registers
+scripts/check-shell.sh                       # bash -n on every shell script
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs all three, plus ruff's syntax and pyflakes
+checks, on every push to `main` and every pull request. The live phone tests are not in CI: they
+need the phone (see the live app-agent eval below).
+
+## Releases
+
+Releases are on [GitHub Releases](https://github.com/sparesparrow/android-assistant/releases).
+Each has the source tarball, one zip per skill (`skill-android-assistant-<ver>.zip`,
+`skill-android-control-<ver>.zip`, which unpack into `~/.claude/skills/`) and `SHA256SUMS`.
+
+To cut one: move the `[Unreleased]` notes in `CHANGELOG.md` under a new `[X.Y.Z]` heading, set
+`VERSION` to `X.Y.Z`, merge, then tag `vX.Y.Z` on `main` and push the tag. The release workflow
+runs CI, checks that the tag, `VERSION` and `CHANGELOG.md` agree, builds the assets with
+`scripts/build-release.sh` and publishes the release. A tag with a `-suffix` becomes a pre-release.
 
 ## Live app-agent eval
 

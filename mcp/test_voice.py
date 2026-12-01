@@ -556,7 +556,7 @@ def va(tmp_path):
     on assistant.sh's PATH). Logs, state and the turn lock stay in tmp_path."""
     v = tmp_path / "voice"
     v.mkdir()
-    for f in ("assistant.sh", "route.py", "stream_speak.py", "audio.env", "mcp.json", "mcp.cliphist.json"):
+    for f in ("assistant.sh", "pyenv.sh", "route.py", "stream_speak.py", "audio.env", "mcp.json", "mcp.cliphist.json"):
         (v / f).write_bytes((VOICE / f).read_bytes())
         (v / f).chmod(0o755)
     bindir = tmp_path / "home" / ".local" / "bin"
@@ -569,6 +569,7 @@ def va(tmp_path):
     (tmp_path / "stub").mkdir()
     (tmp_path / "stream.jsonl").write_text("\n".join(FIXTURE) + "\n")
     env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path / "home"), "ELEVENLABS_API_KEY": "dummy",
+           "VA_PYTHON": sys.executable, "VA_CLAUDE_CWD": str(tmp_path),
            "VA_OUT_DIR": str(tmp_path / "out"), "VA_PROMPT_FILE": str(tmp_path / "prompt.json"),
            "STUB_LOG": str(tmp_path / "stub"), "STUB_STREAM": str(tmp_path / "stream.jsonl")}
 
@@ -825,3 +826,18 @@ def test_http_trigger_timeout_kills_the_process_group(tmp_path, monkeypatch):
         time.sleep(0.1)
     else:
         pytest.fail("grandchild sleep survived the timeout")
+
+
+def _va_python(env):
+    p = subprocess.run(["bash", "-c", f'. {VOICE / "pyenv.sh"}; va_python'], capture_output=True, text=True,
+                       env={"PATH": os.environ["PATH"], **env}, timeout=10)
+    return p.stdout.strip()
+
+
+def test_pyenv_va_python_override_wins():
+    assert _va_python({"VA_PYTHON": "/opt/py/bin/python"}) == "/opt/py/bin/python"
+
+
+def test_pyenv_va_python_falls_back_to_an_interpreter():
+    py = _va_python({})
+    assert py and os.access(py, os.X_OK)
