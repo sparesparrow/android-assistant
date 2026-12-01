@@ -1,4 +1,4 @@
 elevenlabs>=2.80.0
-python-dotenv>=1.0
+python-dotenv>=1.2.4
 edge-tts>=7.3.1  # optional: free Microsoft Edge neural voices when ElevenLabs fails
 faster-whisper>=1.1  # optional: offline speech-to-text when ElevenLabs fails
