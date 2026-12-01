@@ -23,7 +23,6 @@ class QuotaError(Exception):
 def eleven(monkeypatch, tmp_path):
     monkeypatch.setenv("VA_STATE_DIR", str(tmp_path / "state"))  # cooldown state per test
     monkeypatch.delenv("ENGINE_COOLDOWN", raising=False)
-    monkeypatch.setitem(sys.modules, "dotenv", types.SimpleNamespace(load_dotenv=lambda *a, **k: None))
     monkeypatch.setitem(sys.modules, "elevenlabs", types.SimpleNamespace(ElevenLabs=object))
     monkeypatch.setenv("ELEVENLABS_API_KEY", "test-not-a-key")
     spec = importlib.util.spec_from_file_location("eleven", ELEVEN)
