@@ -2,7 +2,9 @@
 agent that decides where it goes, and the local coding agent.
 
   draft   state/draft.json  {transcript, template, repo, slug, filled, updated}
-  route   panel-router prompt -> `claude -p --model haiku` (no tools, 150 s) -> ROUTE / REASON
+  route   a template the user picked that decides the route (FAST_ROUTES) goes straight there;
+          otherwise panel-router prompt -> `claude -p --model haiku` (no tools, 150 s) ->
+          ROUTE / REASON. The job records which one decided (route_by: map | llm).
   agent   Claude Code here in PRoot (the owner's own login, no API key): a git worktree of the
           repo on branch panel/<stamp>, `claude -p` with file tools only (it cannot commit,
           push or reach the phone), then this module commits, pushes and opens a DRAFT PR.
@@ -22,6 +24,11 @@ ROUTES = ("coding-agent", "phone-assistant", "none")
 ROUTER_PROMPT = "panel-router"
 DEFAULT_TEMPLATE = "panel-coding-task"
 ANSWER_TEMPLATES = ("panel-repo-question",)
+# Templates whose route is not in doubt once the user has picked one and a repo: skip the 30-95 s
+# routing call (issue #5). PANEL_FAST_ROUTE=0 turns this off. The default template, when nobody
+# picked it, still goes through panel-router.
+FAST_ROUTES = {"panel-coding-task": "coding-agent", "panel-bug-fix": "coding-agent",
+               "panel-repo-question": "coding-agent"}
 WORK_ROOT = os.environ.get("PANEL_WORK_DIR", "/root/panel-work")
 AGENT_TIMEOUT = int(os.environ.get("PANEL_AGENT_TIMEOUT", "1800"))
 AGENT_MODEL = os.environ.get("PANEL_AGENT_MODEL", "")      # empty: Claude Code's default
@@ -95,6 +102,7 @@ def update_draft(transcript=None, template=None, repo_name=None):
         if template not in {t["id"] for t in templates()}:
             raise ValueError(f"unknown template: {template}")
         d["template"] = template
+        d["template_picked"] = True    # an explicit choice, even of the default template
     if repo_name is not None:
         r = repo(repo_name)
         if r is None:
@@ -119,10 +127,25 @@ def parse_route(text):
 ROUTE_TIMEOUT = int(os.environ.get("PANEL_ROUTE_TIMEOUT", "150"))   # claude -p starts in 30-95 s here
 
 
+def fast_route(d):
+    """The route a picked template decides, or None (then the LLM router decides)."""
+    if os.environ.get("PANEL_FAST_ROUTE", "1") == "0" or not d.get("template_picked"):
+        return None
+    if not d.get("repo") or not d.get("transcript", "").strip():
+        return None
+    return FAST_ROUTES.get(d.get("template", ""))
+
+
 def route(d, run=None, timeout=None):
-    """(route, reason). Empty draft -> none without asking; a failed or garbled answer -> none."""
+    """(route, reason). Empty draft -> none without asking; a failed or garbled answer -> none.
+    Sets d["route_by"] to "map" when a picked template decided, else "llm"."""
     if not d.get("transcript") or not d.get("filled"):
         return "none", "nothing to send yet"
+    fast = fast_route(d)
+    if fast:
+        d["route_by"] = "map"
+        return fast, f"template {d['template']}"
+    d["route_by"] = "llm"
     text = prompts.apply(ROUTER_PROMPT, {"request": d["transcript"], "repo": d["repo"],
                                          "template": d["template"], "routes": ", ".join(ROUTES)})
     argv = ["claude", "-p", "--model", "haiku", "--tools", "", "--strict-mcp-config",
@@ -186,7 +209,7 @@ def new_job(d, now=None):
            "template": d["template"], "branch": f"panel/{stamp}",
            "mode": "answer" if d["template"] in ANSWER_TEMPLATES else "change",
            "title": issue_title(d["transcript"]), "created": int(now or time.time()),
-           "state": "working", "url": "", "note": ""}
+           "state": "working", "url": "", "note": "", "route_by": d.get("route_by", "llm")}
     save_job(job)
     return job
 
@@ -303,4 +326,5 @@ def summary(job):
     """One line for the panel's jobs row."""
     states = {"working": "Claude Code working\u2026", "pr": "draft PR ready", "answered": "answered",
               "no-changes": "no changes", "failed": "failed: " + job.get("note", "")[:60]}
-    return f"{job['id']} → {states.get(job['state'], job['state'])}"
+    fast = " \u26a1" if job.get("route_by") == "map" else ""   # routed by the picked template
+    return f"{job['id']}{fast} → {states.get(job['state'], job['state'])}"

@@ -98,6 +98,38 @@ def test_route_timeout_failure_and_empty_draft(env):
     assert router.route(router.draft(), run=Fake({"claude": (1, "")}))[0] == "none"
 
 
+@pytest.mark.parametrize("template", ["panel-coding-task", "panel-bug-fix", "panel-repo-question"])
+def test_picked_template_routes_without_claude(env, template):
+    router.update_draft(transcript="fix the typo", repo_name="mia")
+    router.update_draft(template=template)
+    d = router.draft()
+    fake = Fake({"claude": (0, "ROUTE: none\nREASON: should not be asked")})
+    assert router.route(d, run=fake) == ("coding-agent", f"template {template}")
+    assert fake.calls == [] and d["route_by"] == "map"
+    assert router.new_job(d)["route_by"] == "map"
+
+
+def test_default_template_not_picked_still_asks_the_router(env):
+    router.update_draft(transcript="fix the typo", repo_name="mia")
+    d = router.draft()
+    assert d["template"] == router.DEFAULT_TEMPLATE and not d.get("template_picked")
+    fake = Fake({"claude": (0, "ROUTE: phone-assistant\nREASON: weather")})
+    assert router.route(d, run=fake) == ("phone-assistant", "weather")
+    assert len(fake.calls) == 1 and d["route_by"] == "llm"
+
+
+def test_fast_route_switch_and_missing_repo(env, monkeypatch):
+    router.update_draft(transcript="fix the typo", template="panel-bug-fix")
+    assert router.fast_route(router.draft()) is None          # no repo yet
+    router.update_draft(repo_name="mia")
+    assert router.fast_route(router.draft()) == "coding-agent"
+    monkeypatch.setenv("PANEL_FAST_ROUTE", "0")
+    fake = Fake({"claude": (0, "ROUTE: coding-agent\nREASON: code")})
+    d = router.draft()
+    assert router.route(d, run=fake) == ("coding-agent", "code") and len(fake.calls) == 1
+    assert d["route_by"] == "llm"
+
+
 def ready(env, template=None):
     router.update_draft(transcript="add a one-line comment", repo_name="cliphist-android")
     if template:
@@ -262,3 +294,9 @@ def test_assistant_transcribe_only_prints_text_without_claude(tmp_path):
     stt.write_text('{"text": ""}')
     assert run().returncode == 3
     assert not (tmp_path / "ran").exists()
+
+
+def test_summary_marks_a_template_routed_job():
+    job = {"id": "mia@1200", "state": "pr", "route_by": "map"}
+    assert router.summary(job) == "mia@1200 \u26a1 → draft PR ready"
+    assert router.summary({**job, "route_by": "llm"}) == "mia@1200 → draft PR ready"
