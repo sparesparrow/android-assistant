@@ -206,14 +206,28 @@ def build_brief(repo: str, pr: int, title: str, diff: str) -> str:
     changed = "\n".join(ln[1:] for ln in diff.splitlines()          # content lines only: git's index
                         if ln[:1] in "+-" and ln[:3] not in ("+++", "---"))   # hashes look random
     red = Redactor([])
-    if red(changed) != changed:
-        raise SkipPR("the diff contains secret-like strings: " + ", ".join(k for k, v in red.count.items() if v))
+    red(changed)
+    found = [k for k, v in red.count.items() if v and k != "long random string"]
+    if red.count.get("long random string") and _random_strings(changed):
+        found.append("long random string")
+    if found:
+        raise SkipPR("the diff contains secret-like strings: " + ", ".join(found))
     head = (f"Review this pull request: {repo}#{pr} \"{title}\".\n"
             "Answer in English, in at most 8 bullet points: correctness problems first, then risks "
             "and missing tests. Quote file names. If it looks fine, say so in one line.\n\n")
     room = BRIEF_MAX - len(head) - 80
     body = diff if len(diff) <= room else diff[:room] + f"\n[... diff excerpt: first {room} of {len(diff)} characters]"
     return head + "Diff:\n" + body
+
+
+def _random_strings(text: str) -> list[str]:
+    """The redactor's "long random string" hits, minus slugs and identifiers such as Markdown
+    anchors (43-a-tasker-tile-that-asks-claude): words of at most 15 characters joined by - or _.
+    Redacting those is harmless; refusing a pull request over them is not."""
+    from notebook_export import SECRET_PATTERNS
+    rx = next(e[1] for e in SECRET_PATTERNS if e[0] == "long random string")
+    slug = re.compile(r"[A-Za-z0-9]{1,15}(?:[-_][A-Za-z0-9]{1,15})+")
+    return [m.group(0) for m in rx.finditer(text) if not slug.fullmatch(m.group(0).rstrip("="))]
 
 
 def fetch_pr(ref: str, run=subprocess.run) -> tuple[str, int, str, str]:

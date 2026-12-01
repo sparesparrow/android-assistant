@@ -334,3 +334,11 @@ def test_main_refused_pr_exits_2(monkeypatch, capsys):
         raise ev.SkipPR("the diff touches an .env or credential file")
     monkeypatch.setattr(ev, "fetch_pr", refuse)
     assert ev.main(["run", "--pr", "o/r#1"]) == 2 and "not sent" in capsys.readouterr().err
+
+
+def test_markdown_anchor_slugs_do_not_block_a_review_but_random_keys_do():
+    anchor = "diff --git a/d.md b/d.md\n+See [4.3](#43-a-tasker-tile-that-asks-claude) and snake_case_identifier_name_here_ok.\n"
+    assert "43-a-tasker-tile" in ev.build_brief("o/r", 1, "docs", anchor)
+    key = "diff --git a/a.py b/a.py\n+x = 'Zq8vR2mXk4Lp9Wt7Yb3Nc6Hd1Gf5Js0A'\n"
+    with pytest.raises(ev.SkipPR, match="long random string"):
+        ev.build_brief("o/r", 1, "t", key)
