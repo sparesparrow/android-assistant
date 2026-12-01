@@ -43,6 +43,7 @@ def phone(monkeypatch):
         clip: list = []
         now = [1000.0]
         reads = [0]
+        ime = ["  mInputShown=true"]               # one per keyboard query; the last one sticks
 
     def fake_nodes():
         P.reads[0] += 1
@@ -52,6 +53,8 @@ def phone(monkeypatch):
         return s
 
     def fake_droid(*a, **k):
+        if a[:1] == ("sh",) and "input_method" in a[1]:   # keyboard query: not a phone action
+            return P.ime.pop(0) if len(P.ime) > 1 else P.ime[0]
         P.cmds.append(a)
         return ""
 
@@ -522,7 +525,9 @@ def test_grok_second_turn_reply_after_earlier_answers_end_markers():
 # after Send (Stop, first progress line), 03 = mid-answer (Stop, more progress lines), 04 = done,
 # top of the chat ("Worked for 45s"; the answer itself is NOT in the tree), 05 = done, end of
 # the answer in landscape (Copy / Read aloud / Share / More actions), 06 = the answer pasted
-# into the composer after tapping Copy.
+# into the composer after tapping Copy. 07/08 = ChatGPT 1.2026.328 in portrait (2026-12-01, a
+# review of mcp-prompts#164): right after the answer ("Response ready"), and done at the end of
+# the answer with Copy at y 1905.
 CG = chatbots.PROFILES["chatgpt"]
 
 
@@ -610,6 +615,46 @@ def test_chatgpt_copy_reply_raises_when_composer_stays_full(phone):
     phone.screens = [cg("06-copied-in-composer-landscape")]
     with pytest.raises(chatbots.ChatbotError, match="could not clear"):
         chatbots.copy_reply("chatgpt", cg("05-done-end-landscape"))
+
+
+def test_chatgpt_copy_reply_waits_out_the_clipboard_overlay(phone, monkeypatch):
+    """Android 15 shows a clipboard preview over the composer after Copy (ChatGPT 1.2026.328,
+    2026-12-01): a tap on the composer then does not focus it and the paste goes nowhere. The
+    composer is tapped again until the keyboard is up, and only then pasted into."""
+    phone.ime = ["mInputShown=false", "mInputShown=false", "mInputShown=true"]
+    phone.screens = [cg("06-copied-in-composer-landscape"), cg("05-done-end-landscape")]
+    when = []
+    monkeypatch.setattr(chatbots, "tap", lambda x, y: (phone.taps.append((x, y)), when.append(phone.now[0])))
+    r = chatbots.copy_reply("chatgpt", cg("05-done-end-landscape"))
+    assert r.startswith("### PR #1 review")
+    assert phone.taps == [(1090, 705), (1721, 990), (1721, 990), (1721, 990)]   # Copy, 3x composer
+    # every touch restarts the preview's timeout: none for OVERLAY_S after Copy, then spaced out
+    assert when[1] - when[0] >= chatbots.OVERLAY_S
+    assert all(b - a >= chatbots.OVERLAY_S for a, b in zip(when[1:], when[2:]))
+    cmds = [c[1] for c in phone.cmds if c[0] == "sh"]
+    assert cmds == ["input keyevent 279", chatbots.CLEAR_KEYS]
+
+
+def test_chatgpt_copy_reply_sends_no_keys_to_an_unfocused_app(phone):
+    """Without focus, Paste is lost and Del acts as Back (it left the chat on 2026-12-01)."""
+    phone.ime = ["mInputShown=false"]
+    with pytest.raises(chatbots.ChatbotError, match="did not take focus"):
+        chatbots.copy_reply("chatgpt", cg("05-done-end-landscape"))
+    assert not [c for c in phone.cmds if c[0] == "sh"]
+
+
+def test_chatgpt_328_portrait_done_shows_copy_and_composer():
+    ns = cg("08-328-done-end-portrait")
+    assert not chatbots.is_generating("chatgpt", ns)
+    assert gemini.clickable_at(ns, chatbots.copy_button("chatgpt", ns))[1] == 1905
+    c = chatbots.composer("chatgpt", ns)
+    assert (c["x"], c["y"], c["text"]) == (600, 2190, "")
+
+
+def test_chatgpt_328_response_ready_is_chrome_not_reply():
+    ns = cg("07-328-sent-response-ready")
+    assert not chatbots.is_generating("chatgpt", ns) and chatbots.copy_button("chatgpt", ns) is None
+    assert "response ready" not in chatbots.chat_text("chatgpt", ns).lower()
 
 
 def test_chatgpt_real_share_send_wait_copy(phone):

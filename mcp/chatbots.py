@@ -202,6 +202,10 @@ PROFILES: dict[str, dict] = {
         # "attach" would open the "+" popup and leave it open).
         # The phone auto-rotates: in landscape the drawer (chat history) stays open on the
         # left half and the chat moves to x > 1000.
+        # Rechecked on 1.2026.328, 2026-12-01 (#26): same tree. New: a "Response ready" desc
+        # after the answer, and on the free plan an ad card ("This might also interest you",
+        # "Ad", "Learn more") under the action row. Copy puts the answer on the clipboard, but
+        # Android 15's clipboard preview then covers the composer: see _focus.
         pkg="com.openai.chatgpt",
         share="com.openai.chatgpt/.MainActivity",
         send_labels=["send message", "send", "send prompt", "odeslat", "odeslat zpravu"],
@@ -480,6 +484,33 @@ def _strip_chrome_head(app: str, text: str) -> str:
     return "\n".join(lines).strip()
 
 
+OVERLAY_S = 7.0        # Android's clipboard preview fades ~6 s after a copy, unless touched
+FOCUS_TRIES = 3
+
+
+def keyboard_shown() -> bool:
+    out = _droid("sh", "dumpsys input_method | grep -m1 -o 'mInputShown=[a-z]*'")
+    return "mInputShown=true" in (out or "")
+
+
+def _focus(app: str, c: dict) -> None:
+    """Tap the composer once the clipboard preview is gone, and check that the keyboard is up.
+
+    After Copy, Android 15 shows a clipboard preview over the bottom of the screen (seen with
+    ChatGPT 1.2026.328, 2026-12-01). While it shows, a tap on the composer does not focus it,
+    and every touch restarts the preview's timeout, so tapping again and again keeps it there.
+    Paste then goes nowhere, and Del acts as Back, which leaves the chat. So: no touch for
+    OVERLAY_S, then a tap every OVERLAY_S at most, and no key until the keyboard is up."""
+    for _ in range(FOCUS_TRIES):
+        time.sleep(OVERLAY_S)
+        tap(c["x"], c["y"])
+        time.sleep(1.0)
+        if keyboard_shown():
+            return
+    raise ChatbotError(f"the {app} composer did not take focus (clipboard preview over it?); "
+                       "nothing was pasted")
+
+
 def copy_reply(app: str, ns: list[dict]) -> str:
     """reply_via="copy": tap the newest answer's Copy button, paste the clipboard into the
     (empty) composer, read it there and clear the composer again. Refuses to touch a composer
@@ -494,9 +525,7 @@ def copy_reply(app: str, ns: list[dict]) -> str:
     if norm(c.get("text") or ""):
         raise ChatbotError(f"the {app} composer holds a draft; not pasting over it")
     tap(*clickable_at(ns, b))
-    time.sleep(1.0)
-    tap(c["x"], c["y"])
-    time.sleep(1.0)
+    _focus(app, c)
     _droid("sh", "input keyevent 279")                 # KEYCODE_PASTE
     time.sleep(1.5)
     text = (composer(app, nodes()) or {}).get("text") or ""
