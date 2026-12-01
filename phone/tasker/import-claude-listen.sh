@@ -69,7 +69,12 @@ before=$("${A[@]}" shell 'su -c "stat -c %Y /data/data/net.dinglisch.android.tas
 for _ in $(seq 60); do
   sleep 1
   now=$("${A[@]}" shell 'su -c "stat -c %Y /data/data/net.dinglisch.android.taskerm/files/autobackup.xml"' | tr -d '\r')
-  if [ "$now" != "$before" ]; then echo "imported (Tasker config saved)"; exit 0; fi
+  if [ "$now" != "$before" ]; then
+    echo "imported (Tasker config saved)"
+    # Other profiles on the same gesture fire too: report them (never disabled here).
+    python3 -I "$(cd "$(dirname "$0")" && pwd)/tasker-edit.py" collisions || true
+    exit 0
+  fi
 done
 echo "no import seen; the file is deleted on exit, so run again when ready" >&2
 exit 1

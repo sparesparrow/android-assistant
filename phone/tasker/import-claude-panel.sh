@@ -18,4 +18,6 @@ python3 -I "$HERE/build-claude-panel.py" "$tmpd/ClaudeAssistant.prj.xml" --token
 tasker_import "$tmpd/ClaudeAssistant.prj.xml" ClaudeAssistant.prj.xml
 trap - EXIT
 cleanup_local
+# Other profiles on the same gesture fire too: report them (never disabled here; exit stays 0).
+python3 -I "$HERE/tasker-edit.py" collisions || true
 echo "Open the panel: long-press power, or run task 'CP Open' (Quick Settings tile / MCP run_tasker_task)."

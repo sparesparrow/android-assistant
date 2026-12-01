@@ -118,3 +118,38 @@ def test_reads_and_dry_runs_need_no_terminal(rooted, monkeypatch):
 def test_restore_accepts_tasker_s_own_output():
     # Tasker writes attributes without a space between them (RAW); a real backup must restore
     assert te.is_tasker_data(RAW)
+
+
+# Event 201 (Assistance Request): only Claude Listen and Claude Panel Gesture may fire on it (#4)
+def _prof(pid, name, flags="10", code="201"):
+    nme = f"<nme>{name}</nme>" if name else ""
+    return (f'<Profile sr="prof{pid}"ve="2"><flags>{flags}</flags><id>{pid}</id><mid0>1</mid0>{nme}'
+            f'<Event sr="con0"ve="2"><code>{code}</code></Event></Profile>')
+
+
+GESTURE = ('<TaskerData sr="" dvi="1"tv="6.7.9"><Task sr="task1"><id>1</id><nme>T</nme></Task>'
+           + _prof(21, "Call ChatGPT Assistant") + _prof(164, "Claude Listen") + _prof(310, "Claude Panel Gesture")
+           + _prof(452, "") + _prof(500, "Disabled Bot", flags="8") + _prof(501, "In Off Project")
+           + _prof(502, "Other Event", code="461")
+           + '<Project sr="proj0"ve="2"><name>Main</name><pids>21,164,310,452,500,502</pids><tids>1</tids></Project>'
+           + '<Project sr="proj1"ve="2"><enbl>false</enbl><name>Off</name><pids>501</pids></Project></TaskerData>')
+
+
+def test_gesture_collisions_report_other_enabled_event_201_profiles():
+    hits = te.Config(GESTURE).gesture_collisions()
+    assert hits == ["profile Call ChatGPT Assistant (id 21, project Main) also fires on Event 201 (Assistance Request)",
+                    "profile (unnamed) (id 452, project Main) also fires on Event 201 (Assistance Request)"]
+    assert all(h in te.Config(GESTURE).problems() for h in hits)
+
+
+def test_gesture_collisions_none_with_only_the_allowed_two():
+    raw = GESTURE.replace(_prof(21, "Call ChatGPT Assistant"), "").replace(_prof(452, ""), "")
+    assert te.Config(raw).gesture_collisions() == []
+
+
+def test_collisions_command_reads_a_file_and_exits_0(tmp_path, capsys):
+    f = tmp_path / "autobackup.xml"
+    f.write_text(GESTURE)
+    assert te.main(["collisions", str(f)]) == 0
+    out = capsys.readouterr().out
+    assert "Call ChatGPT Assistant" in out and "2 other profile(s)" in out and "Disabled Bot" not in out
