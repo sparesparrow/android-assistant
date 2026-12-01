@@ -32,6 +32,14 @@ state/app-eval/<run>/<app>/. These dumps can hold chat titles from the app's own
 stay in state/ and are never committed as is. Promote a dump to fixtures/ only after reading it,
 following `android-app-agent-calibrate`.
 
+Real work instead of the code (`run --pr owner/repo#N`): every app reviews the same open pull
+request of a public repository, from its title and a diff excerpt under the 8000-character prompt
+limit. Diffs that touch .env or credential files, or hold secret-like strings, are refused before
+anything is sent. Success is a reply of at least MIN_REPLY characters that is not our own brief
+read back (an echo, seen with Gemini on 2026-11-27) and not a refusal. The whole reply is saved as
+<run>/<app>/reply.txt; posting it as a review comment, with one's own assessment, is left to the
+caller. Replies are untrusted text: this script only stores them.
+
 Results go to state/app-eval/<run>/results.{json,md}, latest.md and history.jsonl. A failed app
 posts a phone notification naming the app, the step and the tag.
 """
@@ -167,6 +175,72 @@ def completeness(reply: str, expected: str) -> float:
     return 0.5 if (reply or "").strip() else 0.0
 
 
+# --- the pull-request review task (real work) ----------------------------------------------------
+
+BRIEF_MAX = 7000          # under the drivers' 8000-character prompt limit
+MIN_REPLY = 40            # characters; a shorter review counts as an extraction failure
+SECRET_FILES = re.compile(r"^diff --git a/\S*(\.env\b|credential|secret|\.pem|\.key|id_rsa)", re.M | re.I)
+
+
+class SkipPR(Exception):
+    """The pull request is not fit to send to an app (private repo, secrets, credential files)."""
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"\s+", " ", (s or "")).strip().lower()
+
+
+def echoes(reply: str, brief: str) -> bool:
+    """The extracted reply contains our own brief: two of its long lines (one if it has at most
+    two), so a review that quotes one code line is not an echo."""
+    probes = list(dict.fromkeys(_norm(ln) for ln in brief.splitlines() if len(ln.strip()) >= 40))[:12]
+    text = _norm(reply)
+    need = 1 if len(probes) <= 2 else 2
+    return bool(probes) and sum(p in text for p in probes) >= need
+
+
+def build_brief(repo: str, pr: int, title: str, diff: str) -> str:
+    if SECRET_FILES.search(diff):
+        raise SkipPR("the diff touches an .env or credential file")
+    from notebook_export import Redactor
+    changed = "\n".join(ln[1:] for ln in diff.splitlines()          # content lines only: git's index
+                        if ln[:1] in "+-" and ln[:3] not in ("+++", "---"))   # hashes look random
+    red = Redactor([])
+    if red(changed) != changed:
+        raise SkipPR("the diff contains secret-like strings: " + ", ".join(k for k, v in red.count.items() if v))
+    head = (f"Review this pull request: {repo}#{pr} \"{title}\".\n"
+            "Answer in English, in at most 8 bullet points: correctness problems first, then risks "
+            "and missing tests. Quote file names. If it looks fine, say so in one line.\n\n")
+    room = BRIEF_MAX - len(head) - 80
+    body = diff if len(diff) <= room else diff[:room] + f"\n[... diff excerpt: first {room} of {len(diff)} characters]"
+    return head + "Diff:\n" + body
+
+
+def fetch_pr(ref: str, run=subprocess.run) -> tuple[str, int, str, str]:
+    m = re.fullmatch(r"([\w.-]+/[\w.-]+)#(\d+)", ref or "")
+    if not m:
+        raise SkipPR("--pr must look like owner/repo#123")
+    repo, num = m.group(1), int(m.group(2))
+    gh = lambda *a: run(["gh", *a], capture_output=True, text=True, timeout=60, check=True).stdout  # noqa: E731
+    if gh("repo", "view", repo, "--json", "isPrivate", "-q", ".isPrivate").strip() != "false":
+        raise SkipPR(f"{repo} is not a public repository")
+    title = gh("pr", "view", str(num), "-R", repo, "--json", "title", "-q", ".title").strip()
+    return repo, num, title, gh("pr", "diff", str(num), "-R", repo)
+
+
+def review_verdict(reply: str, brief: str) -> str:
+    """'' when the reply is a usable review, else why not."""
+    if not (reply or "").strip():
+        return "no reply"
+    if REFUSED.search(reply):
+        return f"the app declined: {reply.strip()[:120]}"
+    if echoes(reply, brief):
+        return "the reply includes the brief (echo): the driver read our own message as the answer"
+    if len(reply.strip()) < MIN_REPLY:
+        return f"the reply is only {len(reply.strip())} characters"
+    return ""
+
+
 def trim(ns: list[dict]) -> list[dict]:
     """Keep the fields the drivers read, and drop nodes with nothing to read or tap."""
     out = []
@@ -275,9 +349,10 @@ def _driver_steps(raw: Path, st: "_Steps") -> None:
 
 
 def run_app(app: str, version: str = "", outdir: Path | None = None, driver=None, fg_fn=foreground,
-            rng: random.Random | None = None, wait_s: int = WAIT_S) -> dict:
+            rng: random.Random | None = None, wait_s: int = WAIT_S, brief: str = "") -> dict:
+    """brief: a pull-request review brief (build_brief) instead of the code task."""
     ask, nodes_fn = driver or _driver(app)
-    prompt, expected = make_task(rng)
+    prompt, expected = (brief, "") if brief else make_task(rng)
     st = _Steps(nodes_fn, outdir)
     res = {"app": app, "pkg": PACKAGES[app], "version": version, "prompt": prompt, "expected": expected,
            "success": False, "seconds": 0.0, "completeness": 0.0, "reply": "", "false_actions": [],
@@ -289,13 +364,23 @@ def run_app(app: str, version: str = "", outdir: Path | None = None, driver=None
         res["seconds"] = round(time.monotonic() - t0, 1)
         st.snap("reply")
         res["reply"] = reply[:500]
-        res["completeness"] = completeness(reply, expected)
-        res["success"] = holds_answer(reply, expected)
-        if not res["success"]:
-            res["failed_step"] = "read"
-            res["error"] = ("no reply" if not reply.strip() else
-                            f"the app declined: {reply.strip()[:120]}" if REFUSED.search(reply) else
-                            "the reply does not hold the code")
+        if brief:
+            why = review_verdict(reply, brief)
+            res["success"] = not why
+            res["completeness"] = 1.0 if not why else (0.5 if reply.strip() else 0.0)
+            if outdir is not None and reply.strip():
+                outdir.mkdir(parents=True, exist_ok=True)
+                (outdir / "reply.txt").write_text(reply)
+            if why:
+                res["failed_step"], res["error"] = "read", why
+        else:
+            res["completeness"] = completeness(reply, expected)
+            res["success"] = holds_answer(reply, expected)
+            if not res["success"]:
+                res["failed_step"] = "read"
+                res["error"] = ("no reply" if not reply.strip() else
+                                f"the app declined: {reply.strip()[:120]}" if REFUSED.search(reply) else
+                                "the reply does not hold the code")
     except Exception as e:  # noqa: BLE001 - every driver error is a scored failure, not a crash
         res["seconds"] = round(time.monotonic() - t0, 1)
         st.snap("error")
@@ -327,19 +412,21 @@ def table(results: list[dict]) -> str:
 
 
 def run_suite(apps=APPS, run_id: str | None = None, run_app_fn=run_app, versions_fn=versions,
-              notify_fn=notify, out: Path = OUT) -> list[dict]:
+              notify_fn=notify, out: Path = OUT, brief: str = "", task_name: str = "") -> list[dict]:
     run_id = run_id or time.strftime("%Y%m%d-%H%M%S")
     rdir = out / run_id
     rdir.mkdir(parents=True, exist_ok=True)
     vers = versions_fn(apps)
     results = []
     for app in apps:
-        r = run_app_fn(app, version=vers.get(app, ""), outdir=rdir / app)
+        kw = {"brief": brief} if brief else {}
+        r = run_app_fn(app, version=vers.get(app, ""), outdir=rdir / app, **kw)
         results.append(r)
         if not r["success"]:
             notify_fn(f"App agent eval: {app} {'BLOCKER' if r['blocker'] else 'failed'}",
                       f"{app} {r['version']}: step {r['failed_step']}, tag {r['tag']}. {r['error'][:200]}")
-    md = (f"# App agent eval {run_id}\n\n{table(results)}\n\n"
+    task = f"Task: {task_name}.\n\n" if task_name else ""
+    md = (f"# App agent eval {run_id}\n\n{task}{table(results)}\n\n"
           f"False actions in total: {sum(len(r['false_actions']) for r in results)} (must be 0).\n")
     (rdir / "results.json").write_text(json.dumps(results, ensure_ascii=False, indent=1))
     (rdir / "results.md").write_text(md)
@@ -376,6 +463,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("apps", nargs="*", metavar="APP", help="any of: " + ", ".join(APPS))
+    r.add_argument("--pr", metavar="OWNER/REPO#N", help="real work: review this public pull request")
+    r.add_argument("--dry-run", action="store_true", help="with --pr: print the brief, touch nothing")
     sub.add_parser("check")
     c = sub.add_parser("changed")
     c.add_argument("--when-idle", action="store_true", help="print nothing unless the phone is idle")
@@ -386,7 +475,18 @@ def main(argv: list[str] | None = None) -> int:
         bad = [x for x in a.apps if x not in APPS]
         if bad:
             ap.error(f"unknown app {', '.join(bad)}; choose from {', '.join(APPS)}")
-        results = run_suite(tuple(a.apps) or APPS)
+        brief = name = ""
+        if a.pr:
+            try:
+                brief = build_brief(*fetch_pr(a.pr))
+            except SkipPR as e:
+                print(f"not sent: {e}", file=sys.stderr)
+                return 2
+            name = f"review {a.pr}"
+            if a.dry_run:
+                print(brief)
+                return 0
+        results = run_suite(tuple(a.apps) or APPS, brief=brief, task_name=name)
         print((OUT / "latest.md").read_text())
         return 0 if all(x["success"] for x in results) else 1
     if a.cmd == "updated":

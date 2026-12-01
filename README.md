@@ -114,6 +114,7 @@ driver shows up when the app updates, not when someone next needs it.
 
 ```bash
 agents/app-eval.sh run [APP ...]     # the suite; results in phone/state/app-eval/latest.md
+agents/app-eval.sh run --pr OWNER/REPO#N [APP ...]   # real work: each app reviews a public PR
 agents/app-eval.sh check             # installed versions against the last evaluated ones
 touch phone/state/app-eval/watch.enabled && phone/phone-services ensure   # re-run after app updates
 ```
@@ -130,6 +131,12 @@ touch phone/state/app-eval/watch.enabled && phone/phone-services ensure   # re-r
     app on screen, is a blocker: a person is one tap away;
   - a failure tag on the failed step: perception, action, timing, extraction or gate. `service`
     means the app itself declined (capacity, plan limit, login), so the driver is not at fault.
+- **Real work** (`--pr`): every app reviews the same public pull request instead (title and a
+  diff excerpt under 7000 characters). A private repo, an `.env` or credential file, or a
+  secret-like string in the diff stops it before anything is sent (`--dry-run` prints the brief).
+  It passes with a review of at least 40 characters that is neither a refusal nor our own brief
+  read back. Each app's whole reply is in `<run>/<app>/reply.txt`; posting one as a PR comment,
+  headed with the app's name and with your own assessment, is left to you.
 - **A failure posts a notification** naming the app, the step and the tag.
 - **UI dumps:** each step is dumped, trimmed, under `phone/state/app-eval/<run>/<app>/`. These
   dumps can show chat titles from the app's drawer, so they stay in `state/`. Promote one to
