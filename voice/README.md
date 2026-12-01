@@ -121,9 +121,11 @@ Long-press power opens it.
 - **📄 Template ▾ / 📦 Repo ▾**: List Dialogs fed by `GET /templates` (mcp-prompts templates
   tagged `panel`) and `GET /repos` (`router/repos.json`). The pick goes to
   `POST /draft`, which re-fills the template with `{request, repo}`.
-- **🚀 Send**: `POST /dispatch`. The router agent (mcp-prompts `panel-router` through
-  `claude -p --model haiku`, no tools, 30–95 s on this phone) answers `coding-agent`,
-  `phone-assistant` or `none`.
+- **🚀 Send**: `POST /dispatch`. If you picked `panel-coding-task`, `panel-bug-fix` or
+  `panel-repo-question` and a repo, the template decides: it goes straight to `coding-agent`
+  (the jobs row shows ⚡, the job records `route_by: map`; `PANEL_FAST_ROUTE=0` turns this off).
+  Otherwise the router agent (mcp-prompts `panel-router` through `claude -p --model haiku`, no
+  tools, 30–95 s on this phone) answers `coding-agent`, `phone-assistant` or `none`.
   - `coding-agent` runs **Claude Code here in PRoot**, with your own login and no API key:
     1. a git worktree of the repo on a new branch `panel/<date-time>` under `/root/panel-work`
        (from the local clone in `repos.json`, or a clone made there);
