@@ -1,6 +1,6 @@
 ---
 name: android-assistant
-description: Use the phone this Claude Code runs on as an assistant - read and drive its screen, open apps and deep links, post notifications, run Tasker tasks, control MIA lights over MQTT, record audio or the screen, use clipboard history, ask Gemini for a second opinion in the Gemini app (with + tools like Deep Research or Create images, read aloud), work in Gemini Notebooks / NotebookLM (ask grounded in sources, add sources, Studio audio overviews and reports, export skills and Tasker config into the shared notebook), ask DeepSeek, Kimi, Grok, ChatGPT or Perplexity in their apps for another opinion, delegate to the `phone`, `gemini`, `deepseek`, `kimi`, `grok`, `chatgpt` and `perplexity` Claude Code agents (also from Tasker), and run the hands-free voice assistant (Android assistant gesture → Tasker → ElevenLabs STT → Claude → ElevenLabs TTS). Use when the user asks to do something on the phone, wants Gemini's take or a Gemini Deep Research/image, wants DeepSeek's, Kimi's, Grok's, ChatGPT's or Perplexity's take, mentions `claude --agent`, agent handoffs or Tasker tasks that run Claude, or asks to check or fix the voice assistant, its Tasker trigger, mic/speaker, or how the phone, android-assistant, mcp-prompts, cliphist-android and ElevenLabs fit together.
+description: Use the phone this Claude Code runs on as an assistant through the android-assistant MCP tools - read and drive the screen, open apps and deep links, notify, run Tasker tasks, wait for phone events, MIA lights over MQTT, record audio or screen, speak and listen. Ask Gemini (Deep Research, images, Notebooks/NotebookLM), DeepSeek, Kimi, Grok, ChatGPT or Perplexity in their apps for a second opinion; delegate to the phone, gemini, deepseek, kimi, grok, chatgpt and perplexity agents (also from Tasker); run, check or fix the hands-free voice assistant (gesture, Tasker, ElevenLabs STT/TTS, mic/speaker), the agent browser, remote access over Tailscale and the live app-agent eval. Use when the user asks to do something on the phone, wants another AI app's take, mentions claude --agent or Tasker tasks that run Claude, or asks how the phone, android-assistant, mcp-prompts, cliphist-android and ElevenLabs fit together.
 ---
 
 # Android assistant
@@ -13,17 +13,21 @@ pieces together. The code lives in `/root/android-assistant/`; `/root/phone` and
 
 | Concern | Owner | Interface |
 |---|---|---|
-| Phone screen and input, apps, notifications, Tasker, MQTT | MCP server `android-assistant` (`assistant/mcp/server.py`) | tools below |
+| Phone screen and input, apps, notifications, Tasker, MQTT | MCP server `android-assistant` (`/root/android-assistant/mcp/server.py`) | tools below |
 | Low-level and debug UI work | `android-control` skill (`droid` CLI) | Bash, interactive sessions only |
-| Health, mic/speaker server, voice trigger, native shell | `phone-services` (`assistant/phone/`) | `phone-services status/ensure/...` |
-| Voice turn: record → STT → Claude → TTS → speaker | `assistant/voice/` (`listen.sh`, `assistant.sh`, `eleven.py`) | HTTP `127.0.0.1:8780` `/listen`, `/ask` |
+| Health, mic/speaker server, voice trigger, native shell | `phone-services` (`/root/android-assistant/phone/`) | `phone-services status/ensure/...` |
+| Voice turn: record → STT → Claude → TTS → speaker | `/root/android-assistant/voice/` (`listen.sh`, `assistant.sh`, `eleven.py`) | HTTP `127.0.0.1:8780` `/listen`, `/ask` |
 | Trigger | Tasker (default digital assistant, Quick Settings tile, widget) | HTTP Request to `/listen` |
 | Speech | ElevenLabs Python SDK (`eleven.py`) | key in `/root/mia/apps/rpi-backend/.env.local`, never printed |
-| Agents `phone`, `gemini`, `deepseek`, `kimi`, `grok`, `chatgpt`, `perplexity` | `assistant/agents/*.md` → `~/.claude/agents` | `claude --agent <name> -p`, subagents, Tasker "Agent <name>" |
+| Agents `phone`, `gemini`, `deepseek`, `kimi`, `grok`, `chatgpt`, `perplexity` | `/root/android-assistant/agents/*.md` → `~/.claude/agents` | `claude --agent <name> -p`, subagents, Tasker "Agent <name>" |
 | Tasker → agent | Termux `RUN_COMMAND` → `~/.termux/tasker/agent-<name>` → ssh 127.0.0.1:8023 into PRoot → `run-agent.sh` | `references/agents.md` |
 | Persona and knowledge | mcp-prompts: `phone-voice-assistant`, `android-proot-phone-ops`, `openclaw-home-command-interpreter`, `gemini-advisor-brief`, `phone-agent-handoff` | `mcp__mcp-prompts__*` |
 | Clipboard history | cliphist-android app + its MCP server (`mcp-server/`) | `mcp__cliphist__*`, API on `127.0.0.1:8765` |
 | Home and car | MIA (`:8000`) and mosquitto (`:1883`) | `mqtt_publish` |
+| Phone events (notifications, app updates, Tasker) | Tasker / `phone/event-pub.py` → MQTT `phone/events/<kind>` | `wait_event` |
+| Full web browser without taking the phone screen | `browser/agent-browser` (Chromium on the VNC desktop, DevTools 127.0.0.1:9223) | MCP server `agent-browser` (Playwright) |
+| Other machines on the tailnet | `mcp/remote.py` (read-only `phone_status`, `screen`, `notify`; bearer token) | MCP Streamable HTTP, port 8791 |
+| Do the AI-app drivers still work after an app update? | `agents/app-eval.sh` + `mcp/app_eval.py` | `app-eval.sh run/check`, results in `phone/state/app-eval/` |
 
 Clipboard in normal sessions: run `scripts/register-cliphist-mcp.sh` (dry-run) first; its `--apply`
 on the phone is the owner's action and registers user-scope server `cliphist` (`mcp__cliphist__*`).
@@ -73,7 +77,7 @@ cliphist, 8780 voice trigger (X-Token), 8000 MIA, 1883 MQTT.
   `notebook_add_source(content, notebook)` adds standalone text or a link;
   `notebook_studio(output)` starts audio/video overview, slides, flashcards, quiz, infographic
   or report (needs a source, takes minutes); `notebook_read(notebook, which=chat|sources|studio)`.
-  Re-export the skills and Tasker config into it: `assistant/mcp/notebook_export.py build DIR`,
+  Re-export the skills and Tasker config into it: `/root/android-assistant/mcp/notebook_export.py build DIR`,
   review DIR, then `push DIR` (secrets redacted; see `references/agents.md`).
 - `phone_command(action, arg, seconds)` — named Termux/Android commands, no raw shell:
   `record_audio`, `record_screen`, `wake_lock`, `wake_unlock`, `open_file`, `vibrate`,
@@ -92,14 +96,26 @@ because the user asked for the prompt to go there. `send=False` when the user sa
 
 ## Agents and handoffs
 
-Two Claude Code agents carry the phone work (contract: mcp-prompts `phone-agent-handoff`):
-`phone` operates the phone, `gemini` gets Gemini's second opinion. Use them as subagents
-(Agent tool), headless (`claude --agent gemini -p "question +Deep Research"`), or from Tasker
-(tasks "Agent gemini" / "Agent phone": Input Dialog → Termux RUN_COMMAND, prompt on stdin →
-ssh into this PRoot when it runs, else proot-distro login → `run-agent.sh` → result as a
-notification). One phone, one screen: run phone-driving agents one at a time (run-agent.sh
-locks). A subagent cannot spawn another; it names the next agent in its report and the caller
-hands off. Setup, debugging and adding an agent: `references/agents.md`.
+Seven Claude Code agents carry the phone work (contract: mcp-prompts `phone-agent-handoff`):
+`phone` operates the phone; `gemini`, `deepseek`, `kimi`, `grok`, `chatgpt` and `perplexity` get a
+second opinion from that app. The advisors have `scroll`, not `act`, so an app's answer can never
+make them tap or send. Use them as subagents (Agent tool), headless
+(`claude --agent gemini -p "question +Deep Research"`), or from Tasker (tasks "Agent <name>": Input
+Dialog → Termux RUN_COMMAND, prompt on stdin → ssh into this PRoot when it runs, else proot-distro
+login → `run-agent.sh` → result as a notification). One phone, one screen: run phone-driving
+agents one at a time (`run-agent.sh` holds `/root/phone/state/agent.lock` and sets
+`PHONE_SCREEN_LOCK=held`). A subagent cannot spawn another; it names the next agent in its report
+and the caller hands off. Setup, debugging and adding an agent: `references/agents.md`.
+
+## This skill or android-control?
+
+| Situation | Use |
+|---|---|
+| Any session with the MCP server (interactive, `claude -p`, agents, voice) | these tools; they gate sending, Tasker and MQTT behind confirmation tokens |
+| A step the tools do not cover: `uiautomator` debugging, `droid sh am/pm/dumpsys`, setting up the adb link, a raw screenshot to Read | `android-control` (`droid`, Bash only, so interactive sessions only) |
+| Recalibrating an AI-app driver after an app update | `chatbots.py <app> ... --dump DIR` here, then fixtures and a test |
+
+Both share the rules below; android-control is the low-level fallback, not a second front door.
 
 ## Rules
 
@@ -118,6 +134,6 @@ hands off. Setup, debugging and adding an agent: `references/agents.md`.
 - A whole turn from a file instead of the mic: `/root/voice-assistant/listen.sh --wav FILE`.
 - Latency per turn: `tail /root/voice-assistant/logs/latency.log`.
 - Tasker setup and the assistant gesture: `references/voice-pipeline.md`.
-- Gemini by hand: `assistant/mcp/.venv/bin/python assistant/mcp/gemini.py "q" --tool "+Deep Research" --no-send`.
-- Other AI apps by hand: `assistant/mcp/.venv/bin/python assistant/mcp/chatbots.py deepseek "q" --no-send [--dump DIR]`.
+- Gemini by hand: `/root/android-assistant/mcp/.venv/bin/python /root/android-assistant/mcp/gemini.py "q" --tool "+Deep Research" --no-send`.
+- Other AI apps by hand: `/root/android-assistant/mcp/.venv/bin/python /root/android-assistant/mcp/chatbots.py deepseek "q" --no-send [--dump DIR]`.
 - Agent from the shell: `echo "q" | /root/android-assistant/agents/run-agent.sh gemini`; log `/root/phone/logs/agents.log`.

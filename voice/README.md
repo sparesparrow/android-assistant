@@ -31,7 +31,7 @@ Follow-ups within 10 minutes continue the same Claude conversation (`--resume`).
 | `logs/latency.log` | One line per turn, also on failure: outcome, model, mode, ms since the recording ended for STT done, first text token (after any tool calls), first audio (player started), done. No text. |
 | `mcp.json` | The only MCP servers the voice turn's `claude -p` loads (android-assistant, mcp-prompts). |
 | `audio.env` | Pulse env, silence trim and beep, shared by `listen.sh`, `assistant.sh` and the MCP tools. |
-| `route.py` | Model routing for a transcript (tested in `assistant/mcp/test_voice.py`). |
+| `route.py` | Model routing for a transcript (tested in `mcp/test_voice.py`). |
 | `stream_speak.py` | Reads Claude's stream-json; speaks the first sentence early, then the rest. |
 | `turnlock.py` | One voice turn at a time, shared by `http_trigger.py` and the MCP tools `speak`/`listen`. |
 | `/sdcard/VoiceAssistant/last.txt` | Last transcript + reply (handy for a Tasker notification). |
@@ -104,14 +104,14 @@ SDK (`eleven.py`, `requirements.txt`).
 conversation) runs one turn and returns the reply text.
 
 ### Tasker: profile import (no UI navigation)
-Run `assistant/phone/tasker/import-claude-listen.sh` and tap YES twice in Tasker's
+Run `phone/tasker/import-claude-listen.sh` and tap YES twice in Tasker's
 "Import Data" dialog. That installs profile **Claude Listen**: Event "Assistance Request"
 (long-press power while Tasker is the default digital assistant) → a JavaScriptlet that sends
 `POST /listen` with the X-Token through `nc`. Details and gotchas:
 `skill/android-assistant/references/voice-pipeline.md`.
 
 ### Claude Panel: a frontend to mcp-prompts and a local coding agent
-`assistant/phone/tasker/import-claude-panel.sh` imports the Tasker scene **Claude Panel**.
+`phone/tasker/import-claude-panel.sh` imports the Tasker scene **Claude Panel**.
 Long-press power opens it.
 
 - **Rows**: status, what you said, Claude's reply, the **prompt preview** (template, repo, the
@@ -119,7 +119,7 @@ Long-press power opens it.
 - **🎙 Dictate**: `POST /dictate?async=1`. It runs `listen.sh --transcribe-only`, which records
   and transcribes but does not run Claude. The transcript becomes the draft's `{{request}}`.
 - **📄 Template ▾ / 📦 Repo ▾**: List Dialogs fed by `GET /templates` (mcp-prompts templates
-  tagged `panel`) and `GET /repos` (`assistant/router/repos.json`). The pick goes to
+  tagged `panel`) and `GET /repos` (`router/repos.json`). The pick goes to
   `POST /draft`, which re-fills the template with `{request, repo}`.
 - **🚀 Send**: `POST /dispatch`. The router agent (mcp-prompts `panel-router` through
   `claude -p --model haiku`, no tools, 30–95 s on this phone) answers `coding-agent`,
