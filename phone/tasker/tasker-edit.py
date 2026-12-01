@@ -14,6 +14,9 @@ not touched. This tool:
   restore FILE               push a backup back the same way
   tile N TASK [LABEL]        point Tasker's Quick Settings tile N (0, 1, 2) at TASK; the tile
                              settings live in shared_prefs/...preffy.xml, written the same way
+  collisions [FILE]          read-only: enabled profiles other than Claude Listen and Claude
+                             Panel Gesture on Event 201 (Assistance Request, the assistant
+                             gesture), which fire together with them; FILE or the live config
 
 push, restore and tile write as root, so each asks for "yes" on the controlling terminal
 (/dev/tty). A headless agent (claude -p, a Tasker run, ssh without -t) has none and gets exit 3:
@@ -33,7 +36,7 @@ Edits are text surgery on Tasker's own file (it is not quite XML: attributes are
 a space between them), so everything not edited stays byte-for-byte as Tasker wrote it.
 Before writing, references are checked: profiles' enter/exit tasks, project lists, scene
 button tasks and Perform Task (by name) calls from kept tasks. A dangling reference stops the
-edit unless --force.
+edit unless --force. A new assistant-gesture collision (see collisions) counts as a problem too.
 """
 from __future__ import annotations
 
@@ -47,6 +50,8 @@ from pathlib import Path
 
 PKG = "net.dinglisch.android.taskerm"
 LIVE = f"/data/data/{PKG}/files/autobackup.xml"
+ASSIST_EVENT = "201"   # Assistance Request: the assistant gesture (long-press power)
+ASSIST_ALLOWED = ("Claude Listen", "Claude Panel Gesture")
 PREFS = f"/data/data/{PKG}/shared_prefs/net.dinglisch.android.tasker.preffy.xml"
 SERIAL = "127.0.0.1:5555"
 WORK = Path("/root/phone/state/tasker-edit")
@@ -343,7 +348,32 @@ class Config:
                     tgt = (s.text or "") if s is not None else ""
                     if tgt and "%" not in tgt and tgt not in names:
                         bad.append(f"task {t.findtext('nme') or tid} -> Perform Task '{tgt}' (gone)")
+        bad += self.gesture_collisions()
         return bad
+
+    def profile_enabled(self, pid: str) -> bool:
+        """A profile fires only if its own enabled flag (bit 2 of <flags>) is set and its project
+        is not disabled (<enbl>false</enbl>). A profile without <flags> counts as enabled."""
+        flags = self.profiles[pid].findtext("flags")
+        if flags and flags.isdigit() and not int(flags) & 2:
+            return False
+        proj = self.project_of("profile", pid)
+        return not (proj and self.projects[proj].findtext("enbl") == "false")
+
+    def gesture_collisions(self, code: str = ASSIST_EVENT, allowed=ASSIST_ALLOWED) -> list[str]:
+        """Enabled profiles other than `allowed` on Event `code`. For 201 (Assistance Request,
+        long-press power) every such profile fires together with Claude Listen and the panel.
+        Reported only; disabling one stays a gated edit."""
+        out = []
+        for pid, p in self.profiles.items():
+            if not any(e.findtext("code") == code for e in p.findall("Event")):
+                continue
+            name = p.findtext("nme") or ""
+            if name in allowed or not self.profile_enabled(pid):
+                continue
+            out.append(f"profile {name or '(unnamed)'} (id {pid}, project {self.project_of('profile', pid) or '-'})"
+                       f" also fires on Event {code} (Assistance Request)")
+        return out
 
     def summary(self) -> str:
         return (f"{len(self.projects)} projects, {len(self.profiles)} profiles, "
@@ -387,7 +417,7 @@ def cmd_ls(cfg: Config, what: str) -> None:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("cmd", choices=["pull", "ls", "edit", "push", "restore", "tile"])
+    ap.add_argument("cmd", choices=["pull", "ls", "edit", "push", "restore", "tile", "collisions"])
     ap.add_argument("arg", nargs="?")
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--add-tasks", nargs=2, action="append", default=[], metavar=("FILE", "PROJECT"))
@@ -404,6 +434,17 @@ def main(argv=None):
         confirm_root_write(f"restore {a.arg} over Tasker's live config")
     elif a.cmd == "tile" and not a.dry_run:
         confirm_root_write(f"point Quick Settings tile {a.arg} at {' '.join(a.rest)!r}")
+    if a.cmd == "collisions":              # read-only: FILE, or the live config
+        cfg = Config(Path(a.arg).read_text() if a.arg else read_live())
+        hits = cfg.gesture_collisions()
+        for h in hits:
+            print(h)
+        if hits:
+            print(f"{len(hits)} other profile(s) fire on the assistant gesture; disable them in Tasker "
+                  f"(long-press the profile, Disable) so only {' and '.join(ASSIST_ALLOWED)} run.")
+        else:
+            print("no other enabled profiles on the assistant gesture")
+        return 0
     WORK.mkdir(parents=True, exist_ok=True)
     work = WORK / "autobackup.xml"
 
