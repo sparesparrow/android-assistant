@@ -190,7 +190,46 @@ def clickable_at(ns: list[dict], n: dict) -> tuple[int, int]:
     return n["x"], n["y"]
 
 
+NAV_TTL = 5.0                    # s; the bar moves when the phone rotates
+_nav_cache: list = [0.0, None]
+
+
+def parse_nav_bar(dump: str) -> tuple[int, int, int, int] | None:
+    """The NavigationBar0 window's frame (left, top, right, bottom) in `dumpsys window windows`."""
+    i = dump.find("NavigationBar0}")
+    if i < 0:
+        return None
+    block = dump[i:].split("Window #", 1)[0]
+    m = re.search(r"\bframe=\[(\d+),(\d+)\]\[(\d+),(\d+)\]", block)
+    return tuple(int(v) for v in m.groups()) if m else None
+
+
+def nav_bar() -> tuple[int, int, int, int] | None:
+    """Where the system navigation bar is now (cached NAV_TTL s); None when it cannot be read."""
+    now = time.time()
+    if now - _nav_cache[0] < NAV_TTL:
+        return _nav_cache[1]
+    try:
+        r = parse_nav_bar(_droid("sh", "dumpsys window windows | sed -n '/u0 NavigationBar0}:/,/Window #/p'",
+                                     timeout=15))
+    except (GeminiError, OSError, subprocess.SubprocessError):
+        r = None
+    _nav_cache[:] = [now, r]
+    return r
+
+
+def on_nav_bar(x: int, y: int) -> bool:
+    r = nav_bar()
+    return bool(r) and r[0] <= x < r[2] and r[1] <= y < r[3]
+
+
 def tap(x: int, y: int) -> None:
+    """Tap at x, y, but never on the system navigation bar: apps draw edge to edge, and in
+    landscape a button can sit under the bar (Grok's "Scroll to bottom" at x 2310, bar from
+    x 2280, 2026-12-01). A tap there is Back or Home, which leaves the chat."""
+    if on_nav_bar(x, y):
+        raise GeminiError(f"refusing a tap at {x},{y}: it is on the system navigation bar "
+                          "(Back/Home), not in the app")
     _droid("tap", str(x), str(y))
 
 

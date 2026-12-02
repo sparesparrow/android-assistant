@@ -212,3 +212,39 @@ def test_start_button_prefers_a_label_and_needs_the_plan_card():
     assert gemini.start_button([_n(0, "", 579, 1707, click=True), _n(1, "", 839, 1707, click=True)]) is None
     ns = [_n(0, "Research plan with 3 steps", 540, 1275), _n(1, "Start research", 700, 1700, "Button", True)]
     assert gemini.start_button(ns)["text"] == "Start research"
+
+
+# --- no taps on the system navigation bar (2026-12-01: a jump button drawn under the landscape
+# nav bar turned a tap into Back, which left the Grok and ChatGPT chats for a new one) ---------
+NAV_DUMP = """  Window #3 Window{d0f6ed8 u0 NavigationBar0}:
+    mDisplayId=0 rootTaskId=1
+    Frames: parent=[0,0][2400,1080] display=[0,0][2400,1080] frame=[2280,0][2400,1080] last=[2280,0][2400,1080] insetsChanged=false
+  Window #4 Window{6daa58b u0 NotificationShade}:
+    Frames: parent=[0,0][2400,1080] display=[0,0][2400,1080] frame=[0,0][2400,1080] last=[0,0][2400,1080]
+"""
+
+
+def test_nav_bar_rect_is_parsed():
+    assert gemini.parse_nav_bar(NAV_DUMP) == (2280, 0, 2400, 1080)
+    # the real block: the frame line comes ~20 lines after the header (providedInsets first)
+    real = (Path(__file__).parent / "fixtures" / "nav-bar-landscape.txt").read_text()
+    assert gemini.parse_nav_bar(real) == (2280, 0, 2400, 1080)
+    assert gemini.parse_nav_bar("no such window") is None
+
+
+def test_tap_on_the_nav_bar_is_refused(monkeypatch):
+    sent = []
+    monkeypatch.setattr(gemini, "nav_bar", lambda: (2280, 0, 2400, 1080))
+    monkeypatch.setattr(gemini, "_droid", lambda *a, **k: sent.append(a) or "")
+    with pytest.raises(gemini.GeminiError, match="navigation bar"):
+        gemini.tap(2310, 735)
+    gemini.tap(1140, 940)
+    assert sent == [("tap", "1140", "940")]
+
+
+def test_tap_works_when_the_nav_bar_is_unknown(monkeypatch):
+    sent = []
+    monkeypatch.setattr(gemini, "nav_bar", lambda: None)
+    monkeypatch.setattr(gemini, "_droid", lambda *a, **k: sent.append(a) or "")
+    gemini.tap(2310, 735)
+    assert sent == [("tap", "2310", "735")]

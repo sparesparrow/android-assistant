@@ -892,3 +892,15 @@ def test_perplexity_real_paste_send_wait_scroll(phone):
     assert ("sh", "input keyevent 279") in phone.cmds
     assert phone.taps[:2] == [(1339, 910), (1967, 352)]   # composer, Send
     assert phone.taps[-2:] == [(1202, 145), (1042, 145)]  # Sources tab, back
+
+
+def test_wait_reply_flings_when_the_jump_button_is_under_the_nav_bar(phone, monkeypatch):
+    """Grok 1.2.46 in landscape draws "Scroll to bottom" at x 2310, inside the nav bar
+    (x 2280-2400): tapping it is Back, which leaves the chat. Fling the chat instead."""
+    done = grok("06-landscape-done-jump-under-navbar")
+    phone.screens = [done]
+    monkeypatch.setattr(chatbots.gemini, "nav_bar", lambda: (2280, 0, 2400, 1080))
+    ns = chatbots.wait_reply("grok", "Reply with only this code: EVAL-KMP-5523", 30)
+    assert (2310, 735) not in phone.taps
+    assert any(c[0] == "sh" and c[1].startswith("input swipe") for c in phone.cmds)
+    assert "EVAL-KMP-5523" in chatbots.reply_text("grok", ns, "Reply with only this code: EVAL-KMP-5523")

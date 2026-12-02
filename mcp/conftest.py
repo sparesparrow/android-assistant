@@ -18,6 +18,7 @@ def _phone_unlocked(request, monkeypatch):
     except Exception:
         return
     monkeypatch.setattr(gemini, "lock_reason", lambda state=None: "")
+    monkeypatch.setattr(gemini, "nav_bar", lambda: None)     # no dumpsys call in recorded-screen tests
 
 
 def pytest_configure(config):
