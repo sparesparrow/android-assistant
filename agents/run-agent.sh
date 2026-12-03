@@ -63,7 +63,7 @@ start=$(date +%s)
 def=$(python3 -I "$HERE/agent-def.py" "$AGENTS_DIR/$agent.md" "$agent" json) &&
   mapfile -t tools < <(python3 -I "$HERE/agent-def.py" "$AGENTS_DIR/$agent.md" "$agent" tools) ||
   { log "bad agent file"; echo "agents/$agent.md has no valid frontmatter" >&2; exit 2; }
-out=$(cd /root && timeout 1800 "$CLAUDE_BIN" --agents "$def" --agent "$agent" -p "$prompt" \
+out=$(cd "${AGENT_CWD:-/root}" && timeout 1800 "$CLAUDE_BIN" --agents "$def" --agent "$agent" -p "$prompt" \
   --setting-sources project,local --strict-mcp-config --mcp-config "$HERE/mcp.json" \
   --permission-mode dontAsk --max-budget-usd "$MAX_USD" --allowedTools "${tools[@]}" \
   </dev/null 2>>"$LOG"); rc=$?
