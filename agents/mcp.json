@@ -3,5 +3,5 @@
                         "args": ["/root/android-assistant/mcp/server.py"], "env": {}},
   "mcp-prompts": {"type": "stdio", "command": "/usr/local/bin/mcp-prompts",
                   "args": ["--profile", "android-phone", "--read-only"],
-                  "env": {"PROMPTS_DIR": "/root/mcp-prompts/data/prompts"}}
+                  "env": {}}
 }}

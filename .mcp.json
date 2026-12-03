@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "mcp-prompts": {
+      "command": "mcp-prompts",
+      "args": [
+        "--profile",
+        "android-phone,agent-workflow"
+      ]
+    }
+  }
+}
