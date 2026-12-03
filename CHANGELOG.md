@@ -8,6 +8,11 @@ tarball, the two skill bundles and `SHA256SUMS`.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+
+The phone event bus and what grew around it: Android's own TTS by default, a rooted/unrooted setting,
+helper subagents, and a broker whose log can no longer fill the disk.
+
 ### Added
 - `AGENTS.md` holds the repo instructions for any coding agent, including when to use which
   mcp-prompts prompt; `CLAUDE.md` imports it and adds the Claude Code setup.
@@ -19,12 +24,14 @@ tarball, the two skill bundles and `SHA256SUMS`.
 - Four Haiku helper subagents in `.claude/agents/` (`aa-test-runner`, `aa-ci-watch`, `aa-doc-sync`,
   `aa-retro`); the advisor agents stop with "no phone tools" when their tools are missing.
 - `agents/run-agent.sh` caps each run with `--max-budget-usd` (`AGENT_MAX_USD`, default 2.00).
+- `phone/termux/setup-termux.sh`: idempotent setup of native Termux (preferences, Termux:Widget shortcuts,
+  a Termux:Boot script, `~/android-assistant` and `~/debian-rootfs` links visible in Android's Files app).
+  The README there explains why the Termux plugin apps must come from the same source as Termux.
 
 ### Changed
 - The six AI-app advisor agents run on Haiku; the phone agent stays on Sonnet.
 - The voice pipeline passes the time in the message instead of the system prompt, so the system
   prompt stays the same between turns and the prompt cache holds.
-
 - Rooted or unrooted is a user setting, `ASSISTANT_ROOT=auto|yes|no` (`mcp/mode.py`, `phone/mode.sh`); root-only entry points refuse at once on an unrooted phone, and `phone_status` shows the mode.
 - Text-to-speech defaults to Android's own engine (`VOICE_TTS=android`, free, through the Tasker task Claude Say); `VOICE_TTS=elevenlabs` keeps ElevenLabs first. `speak` says how to import the task when it is missing, and never falls back to ElevenLabs silently.
 - `wait_event` and `event-pub.py` use the bus port (`BUS_HOST`/`BUS_PORT`), not the MIA broker.
