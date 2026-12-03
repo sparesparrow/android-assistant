@@ -78,7 +78,7 @@ def _run_agent(tmp_path, **env):
     stub.chmod(0o755)
     e = {"PATH": os.environ["PATH"], "CLAUDE_BIN": str(stub), "STUB_LOG": str(tmp_path / "args"),
          "ASSISTANT_STATE": str(tmp_path / "state"), "AGENT_LOG": str(tmp_path / "agents.log"),
-         "AGENT_ENSURE": "0", **env}
+         "AGENT_ENSURE": "0", "AGENT_CWD": str(tmp_path), **env}
     p = subprocess.run([str(ROOT / "agents" / "run-agent.sh"), "deepseek"], input="2+2?",
                        capture_output=True, text=True, env=e, timeout=30)
     argv = (tmp_path / "args").read_text().split("\0")[:-1]
@@ -114,7 +114,7 @@ def test_run_agent_gives_mcp_servers_time_to_start(tmp_path):
     stub.write_text('#!/bin/sh\necho "MCP_TIMEOUT=$MCP_TIMEOUT"\n')
     stub.chmod(0o755)
     e = {"PATH": os.environ["PATH"], "CLAUDE_BIN": str(stub), "ASSISTANT_STATE": str(tmp_path / "s"),
-         "AGENT_LOG": str(tmp_path / "log"), "AGENT_ENSURE": "0"}
+         "AGENT_LOG": str(tmp_path / "log"), "AGENT_ENSURE": "0", "AGENT_CWD": str(tmp_path)}
     p = subprocess.run([str(ROOT / "agents" / "run-agent.sh"), "deepseek"], input="q",
                        capture_output=True, text=True, env=e, timeout=30)
     assert "MCP_TIMEOUT=90000" in p.stdout
@@ -137,3 +137,19 @@ def test_run_agent_passes_the_agent_inline_with_its_own_tools_only(tmp_path):
     allowed = argv[argv.index("--allowedTools") + 1:]
     allowed = allowed[:next((i for i, x in enumerate(allowed) if x.startswith("--")), len(allowed))]
     assert allowed == frontmatter_tools("deepseek")
+
+
+def test_run_agent_runs_claude_in_agent_cwd(tmp_path):
+    # CI runners have no /root: the working directory must be configurable (default /root).
+    import os
+    import subprocess
+    stub = tmp_path / "claude"
+    stub.write_text('#!/bin/sh\npwd\n')
+    stub.chmod(0o755)
+    work = tmp_path / "work"
+    work.mkdir()
+    e = {"PATH": os.environ["PATH"], "CLAUDE_BIN": str(stub), "ASSISTANT_STATE": str(tmp_path / "s"),
+         "AGENT_LOG": str(tmp_path / "log"), "AGENT_ENSURE": "0", "AGENT_CWD": str(work)}
+    p = subprocess.run([str(ROOT / "agents" / "run-agent.sh"), "deepseek"], input="q",
+                       capture_output=True, text=True, env=e, timeout=30)
+    assert p.stdout.strip() == str(work)
