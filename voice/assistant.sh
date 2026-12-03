@@ -128,11 +128,13 @@ fi
 ask_claude() {  # $1 = resume session id or empty; summary JSON -> $TMP/summary, rc -> $TMP/claude.rc
   local sys now args=() ss=(--t0-ms "$T0" --out-dir "$OUT_DIR")
   [ "$SPEAK" = 1 ] && ss+=(--play)
-  now=$(date '+%A %-d %B %Y, %H:%M')
+  # The clock goes in the message, not the system prompt: a system prompt that changes every
+  # minute misses the prompt cache on every turn.
+  now=${VA_NOW:-$(date '+%A %-d %B %Y, %H:%M')}
   sys=$(jq -r '.content' "$PROMPT_FILE")
-  sys=${sys//\{\{current_time\}\}/$now}
+  sys=${sys//\{\{current_time\}\}/in brackets at the start of each message}
   [ -n "$1" ] && args+=(--resume "$1")
-  { rc=0; (cd "${VA_CLAUDE_CWD:-/root}" && claude -p "$TEXT" "${args[@]}" \
+  { rc=0; (cd "${VA_CLAUDE_CWD:-/root}" && claude -p "[$now] $TEXT" "${args[@]}" \
       --model "$CLAUDE_MODEL" --output-format stream-json --verbose --include-partial-messages \
       --permission-mode dontAsk --strict-mcp-config --mcp-config "${MCP_CONFIGS[@]}" \
       --setting-sources project,local --tools "WebSearch,WebFetch" \

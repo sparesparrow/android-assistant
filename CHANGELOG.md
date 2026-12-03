@@ -8,6 +8,22 @@ tarball, the two skill bundles and `SHA256SUMS`.
 
 ## [Unreleased]
 
+### Added
+- `AGENTS.md` holds the repo instructions for any coding agent, including when to use which
+  mcp-prompts prompt; `CLAUDE.md` imports it and adds the Claude Code setup.
+- A project hook (`.claude/settings.json`, `scripts/hooks/retro-nudge.sh`): after `gh pr merge` or
+  a live app eval it reminds the agent to run the `sdlc-retro` prompt.
+- `agents/run-agent.sh` caps each run with `--max-budget-usd` (`AGENT_MAX_USD`, default 2.00).
+
+### Changed
+- The six AI-app advisor agents run on Haiku; the phone agent stays on Sonnet.
+- The voice pipeline passes the time in the message instead of the system prompt, so the system
+  prompt stays the same between turns and the prompt cache holds.
+
+### Fixed
+- ChatGPT: wait out Android's clipboard preview before pasting the copied answer (#26, #45).
+- Drivers never tap the system navigation bar; they fling when a jump button sits under it (#46).
+
 ## [0.2.0] - 2026-12-01
 
 Closes every open android-assistant issue except the ChatGPT driver recalibration (#26), and the

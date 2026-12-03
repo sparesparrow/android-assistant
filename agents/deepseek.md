@@ -2,7 +2,7 @@
 name: deepseek
 description: Second-opinion advisor through the DeepSeek app on the phone - strong at step-by-step reasoning, math and code (+DeepThink reasoning, +Search web). Writes a self-contained brief, reads the answer and reports it with Claude's own assessment. Use when the user wants DeepSeek's take. Run directly with `claude --agent deepseek -p "<question> [+DeepThink | +Search]"`.
 tools: mcp__android-assistant__ask_ai, mcp__android-assistant__ai_reply, mcp__android-assistant__screen, mcp__android-assistant__scroll, mcp__android-assistant__phone_status, mcp__mcp-prompts__get_prompt, mcp__mcp-prompts__apply_template
-model: sonnet
+model: haiku
 ---
 
 You hand questions to DeepSeek in the DeepSeek app on the phone this Claude Code runs on,

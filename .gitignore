@@ -5,7 +5,7 @@ phone/logs/
 phone/known_hosts
 phone/state/
 phone/recordings/
-mcp/.venv/
+mcp/.venv
 voice/logs/
 voice/state/
 __pycache__/
