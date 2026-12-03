@@ -367,3 +367,10 @@ def test_event_broker_down_is_502(trig, monkeypatch):
     _capture_publish(trig, monkeypatch, rc=1)
     code, text = call(trig, "POST", "/event", {"kind": "notification", "title": "x"})
     assert code == 502 and "connection refused" in text
+
+
+def test_event_keeps_utf8_and_blanks_unset(trig, monkeypatch):
+    sent = _capture_publish(trig, monkeypatch)
+    call(trig, "POST", "/event", {"kind": "notification", "title": "Příliš žluťoučký", "text": "%evtprm3"})
+    ev = json.loads(sent[0][sent[0].index("-m") + 1])
+    assert ev["title"] == "Příliš žluťoučký" and ev.get("text", "") == ""

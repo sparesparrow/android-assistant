@@ -13,12 +13,19 @@ tarball, the two skill bundles and `SHA256SUMS`.
   mcp-prompts prompt; `CLAUDE.md` imports it and adds the Claude Code setup.
 - A project hook (`.claude/settings.json`, `scripts/hooks/retro-nudge.sh`): after `gh pr merge` or
   a live app eval it reminds the agent to run the `sdlc-retro` prompt.
+- Phone event bus (mcp-prompts#140): a loopback-only broker on 127.0.0.1:1884 (`phone-services`
+  starts it), `POST /event` on the voice trigger, and the Tasker project Event Bus
+  (`phone/tasker/import-event-bus.sh`). See `docs/event-bus.md`.
+- Four Haiku helper subagents in `.claude/agents/` (`aa-test-runner`, `aa-ci-watch`, `aa-doc-sync`,
+  `aa-retro`); the advisor agents stop with "no phone tools" when their tools are missing.
 - `agents/run-agent.sh` caps each run with `--max-budget-usd` (`AGENT_MAX_USD`, default 2.00).
 
 ### Changed
 - The six AI-app advisor agents run on Haiku; the phone agent stays on Sonnet.
 - The voice pipeline passes the time in the message instead of the system prompt, so the system
   prompt stays the same between turns and the prompt cache holds.
+
+- `wait_event` and `event-pub.py` use the bus port (`BUS_HOST`/`BUS_PORT`), not the MIA broker.
 
 ### Fixed
 - ChatGPT: wait out Android's clipboard preview before pasting the copied answer (#26, #45).
