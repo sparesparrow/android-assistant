@@ -23,3 +23,16 @@ def _phone_unlocked(request, monkeypatch):
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "lockcheck: keep the real gemini.lock_reason in this test")
+
+
+@pytest.fixture(autouse=True)
+def _pinned_root_setting(monkeypatch):
+    """Tests never ask a real phone whether it is rooted (`adb shell command -v su`) or read the real
+    ~/.config/android-assistant/config.env: the setting is pinned. test_mode.py clears it on purpose."""
+    monkeypatch.setenv("ASSISTANT_ROOT", "yes")
+    try:
+        import mode
+        mode._cache.clear()
+        mode._unknown.clear()
+    except ImportError:
+        pass

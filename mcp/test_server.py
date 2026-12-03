@@ -329,3 +329,15 @@ def test_wait_event_subscribes_on_the_bus_port(srv, monkeypatch):
 def test_mqtt_publish_still_targets_mia_broker(srv):
     srv.mqtt_publish("mia/lights/mood", "calm")
     assert "-p" not in srv.calls[-1] and "1884" not in srv.calls[-1]
+
+
+def test_phone_status_tests_never_reach_a_real_adb(srv, tmp_path, monkeypatch):
+    """phone_status asks mode.describe(); without a pinned ASSISTANT_ROOT that is a real `adb shell`."""
+    adb = tmp_path / "adb"
+    adb.write_text('#!/bin/bash\necho "adb $*" >>"$STUB_LOG"\nexit 1\n')
+    adb.chmod(0o755)
+    monkeypatch.setenv("STUB_LOG", str(tmp_path / "adb.log"))
+    monkeypatch.setenv("PATH", f"{tmp_path}:{__import__('os').environ['PATH']}")
+    srv.mode._cache.clear()
+    srv.phone_status()
+    assert not (tmp_path / "adb.log").exists()

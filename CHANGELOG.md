@@ -8,6 +8,14 @@ tarball, the two skill bundles and `SHA256SUMS`.
 
 ## [Unreleased]
 
+### Fixed
+- The event-bus broker also runs under a kernel file-size cap (`ulimit -f`, `BUS_FSIZE_KB`, default 10 MB), so
+  a broker orphaned when PRoot dies is killed at the cap even when no `ensure` is alive to run `bus_guard`.
+- With `ASSISTANT_ROOT=auto`, an adb outage is no longer reported as "this phone is set to unrooted": the
+  message says adb is unreachable (and the answer is not remembered), or that no su binary was found, and
+  `setup-boot.sh` run without root says to run it as root.
+- The test suite pins `ASSISTANT_ROOT`, so `phone_status` tests never ask a real phone.
+
 ## [0.3.0] - 2026-12-03
 
 The phone event bus and what grew around it: Android's own TTS by default, a rooted/unrooted setting,
