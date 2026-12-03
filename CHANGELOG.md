@@ -30,6 +30,9 @@ tarball, the two skill bundles and `SHA256SUMS`.
 - `wait_event` and `event-pub.py` use the bus port (`BUS_HOST`/`BUS_PORT`), not the MIA broker.
 
 ### Fixed
+- The event-bus broker's log can no longer fill the disk: a broker whose `epoll_wait` fails under PRoot
+  spun and logged 142 GB. `phone-services ensure` now stops it once `logs/mosquitto-bus.log` passes 5 MB,
+  keeps the head and tail in `mosquitto-bus.log.tripped`, and holds the broker back for 10 minutes.
 - ChatGPT: wait out Android's clipboard preview before pasting the copied answer (#26, #45).
 - Drivers never tap the system navigation bar; they fling when a jump button sits under it (#46).
 
