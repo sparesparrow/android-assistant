@@ -19,7 +19,9 @@ def box(tmp_path, monkeypatch):
     bindir = tmp_path / "bin"
     bindir.mkdir()
     adb = bindir / "adb"
-    adb.write_text('#!/bin/bash\necho "adb $*" >>"$STUB_LOG"\nprintf "%s\\n" "${STUB_ADB_OUT-}"\n')
+    adb.write_text('#!/bin/bash\necho "adb $*" >>"$STUB_LOG"\n'
+                   '[ -n "${STUB_ADB_ERR-}" ] && { echo "$STUB_ADB_ERR" >&2; exit 1; }\n'
+                   'printf "%s\\n" "${STUB_ADB_OUT-}"\nexit "${STUB_ADB_RC-0}"\n')
     adb.chmod(0o755)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("PATH", f"{bindir}:{os.environ['PATH']}")
@@ -165,3 +167,40 @@ def test_phone_status_shows_mode(unrooted):
     server._adb = lambda cmd, **k: (0, "")
     server._droid = lambda *a, **k: ""
     assert "root     : no" in server.phone_status().splitlines()
+
+
+# --- an adb outage is not "this phone is set to unrooted" -------------------------------------
+def test_adb_outage_is_not_blamed_on_the_setting_and_is_not_cached(box, monkeypatch):
+    monkeypatch.setenv("STUB_ADB_ERR", "error: device offline")
+    assert box.mode.root_mode() is False
+    with pytest.raises(box.mode.RootRequired) as e:
+        box.mode.require_root("Tasker editing")
+    assert "adb" in str(e.value) and "set to unrooted" not in str(e.value)
+    assert box.mode.describe() == "auto→unknown (adb unreachable)"
+    monkeypatch.delenv("STUB_ADB_ERR")
+    monkeypatch.setenv("STUB_ADB_OUT", "/system/bin/su")
+    assert box.mode.root_mode() is True          # the outage was not remembered
+
+
+def test_auto_without_su_says_so_instead_of_blaming_the_setting(box, monkeypatch):
+    monkeypatch.setenv("STUB_ADB_RC", "1")
+    with pytest.raises(box.mode.RootRequired) as e:
+        box.mode.require_root("Tasker editing")
+    assert "no su" in str(e.value) and "set to unrooted" not in str(e.value)
+
+
+def test_shell_adb_outage_is_not_blamed_on_the_setting(box):
+    p = sh(box, 'aa_require_root "Tasker import"', STUB_ADB_ERR="error: no devices/emulators found")
+    assert p.returncode == 3 and "adb" in p.stderr and "set to unrooted" not in p.stderr
+    p = sh(box, 'aa_require_root "Tasker import"', STUB_ADB_RC="1")
+    assert p.returncode == 3 and "no su" in p.stderr and "set to unrooted" not in p.stderr
+
+
+def test_setup_boot_without_root_says_run_as_root(box, tmp_path, monkeypatch):
+    fake = tmp_path / "bin" / "id"
+    fake.write_text("#!/bin/sh\necho 2000\n")
+    fake.chmod(0o755)
+    monkeypatch.delenv("ASSISTANT_ROOT", raising=False)
+    p = subprocess.run(["sh", str(ROOT / "phone" / "root" / "setup-boot.sh")], capture_output=True, text=True,
+                       env=os.environ, timeout=30)
+    assert p.returncode == 3 and "as root" in p.stderr and "ASSISTANT_ROOT=no" not in p.stderr

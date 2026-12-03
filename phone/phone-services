@@ -132,7 +132,9 @@ bus_start() {  # loopback-only broker for phone events (mcp-prompts#140); never 
   command -v mosquitto >/dev/null 2>&1 || return 1
   bus_held && { echo "bus held back: its log overflowed less than ${BUS_HOLD_SECS}s ago" >&2; return 1; }
   mkdir -p "$P/state"
-  setsid nohup mosquitto -c "$HERE/mosquitto-bus.conf" >/dev/null 2>>"$BUS_LOG" 8>&- 9>&- &
+  # ulimit -f: the kernel kills the broker (SIGXFSZ) if its log passes BUS_FSIZE_KB, even when no ensure is
+  # alive to run bus_guard (a broker orphaned by a dead PRoot kept logging 8 MB/s and filled the disk)
+  ( ulimit -f "${BUS_FSIZE_KB:-10240}"; exec setsid nohup mosquitto -c "$HERE/mosquitto-bus.conf" >/dev/null 2>>"$BUS_LOG" 8>&- 9>&- ) &
   echo $! >"$BUS_PID"
   for _ in 1 2 3 4 5; do sleep 1; bus_up && return 0; done; return 1
 }

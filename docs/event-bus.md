@@ -9,7 +9,9 @@ Tasker profile (Notification) -> task "EB Publish" -> POST /event on 127.0.0.1:8
 
 ## Set up
 
-1. `phone/phone-services ensure` starts the bus (`phone-services status` shows `bus : OK`).
+1. `phone/phone-services ensure` starts the bus (`phone-services status` shows `bus : OK`), then
+   `phone/phone-services va-restart` so the voice trigger runs this version: an older trigger publishes
+   `/event` to the MIA broker on port 1883 (which mia-sim binds to every interface), not to the bus.
 2. `phone/tasker/import-event-bus.sh` imports the project **Event Bus** with the task **EB Publish**.
    Tap YES in Tasker's dialog.
 3. In Tasker, inside project Event Bus, make the profile by hand (notification events are made in

@@ -7,8 +7,12 @@
 # Undo: rm /data/adb/service.d/98-phone-services.sh
 set -e
 # ASSISTANT_ROOT=no is the user's setting for an unrooted phone (mcp/mode.py); Termux has no mode.sh
-if [ "${ASSISTANT_ROOT:-}" = no ] || [ "$(id -u)" != 0 ]; then
+if [ "${ASSISTANT_ROOT:-}" = no ]; then
   echo "Boot script setup needs root; this phone is set to unrooted (ASSISTANT_ROOT=no in ~/.config/android-assistant/config.env)" >&2
+  exit 3
+fi
+if [ "$(id -u)" != 0 ]; then
+  echo "Boot script setup needs root; run it as root: sudo sh $0" >&2
   exit 3
 fi
 SVC=/data/adb/service.d/98-phone-services.sh

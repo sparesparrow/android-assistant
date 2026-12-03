@@ -42,7 +42,7 @@ esac''',
     "ssh": r'''echo "ssh $*" >>"$STUB_DIR/calls.log"; exit 0''',
     "sleep": r'''exit 0''',
     "pkill": r'''echo "pkill $*" >>"$STUB_DIR/calls.log"; exit 1''',
-    "mosquitto": r'''echo "mosquitto $*" >>"$STUB_DIR/calls.log"; exit 0''',
+    "mosquitto": r'''echo "mosquitto $* ulimit-f=$(ulimit -f)" >>"$STUB_DIR/calls.log"; exit 0''',
 }
 
 
@@ -398,3 +398,12 @@ def test_bus_restarts_after_the_hold_back_window(ps):
 def test_bus_start_sends_stderr_to_the_capped_log_and_records_the_pid(ps):
     ps("ensure", STUB_PORTS="")
     assert (ps.dir / "phone" / "state" / "bus.pid").read_text().strip().isdigit()
+
+
+def test_broker_log_is_capped_by_the_kernel_even_when_no_ensure_runs(ps):
+    """bus_guard runs only inside ensure; a broker orphaned when PRoot dies keeps logging with nothing to
+    trip it (the 142 GB incident). RLIMIT_FSIZE kills it at the cap whatever else is alive."""
+    ps("ensure", STUB_PORTS="")
+    [call] = [c for c in ps.calls() if c.startswith("mosquitto -c")]
+    cap_blocks = int(call.rsplit("ulimit-f=", 1)[1])
+    assert 0 < cap_blocks * 1024 <= 64 * 1024 * 1024
