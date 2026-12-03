@@ -26,7 +26,7 @@ android-assistant: phone control, AI-app agents, Tasker tooling and the voice pi
 
 ## Prompts and the self-improvement loop
 
-The prompts live in the `mcp-prompts` repo and server (profiles `android-automation`, `tasker-automation`, `sdlc`). Fetch them with `get_prompt`, fill them with `apply_template`; never paste a copy into this repo.
+The prompts live in the `mcp-prompts` repo and server. `.mcp.json` installs it with profiles `android-phone,agent-workflow`: `android-phone` is the whole `android-automation` and `tasker-automation` sets, `agent-workflow` serves the `sdlc` templates and `checkpoint-review`. There is no `sdlc` profile; without `agent-workflow` the retro hook below finds no `sdlc-retro`. The `learning-loop` and `software-dev` profiles serve it too. Fetch them with `get_prompt`, fill them with `apply_template`; never paste a copy into this repo.
 
 | When | Prompt | Variables |
 |---|---|---|
@@ -37,3 +37,14 @@ The prompts live in the `mcp-prompts` repo and server (profiles `android-automat
 | Briefing another AI app | `gemini-advisor-brief`, `phone-agent-handoff` | the question |
 
 The retro is not optional: apply at most three of its edits (a prompt, a skill reference, a test or code), each one tied to a finding or a friction it would have prevented, and say "nothing to change" when that is the honest result. Edits to prompts go to `mcp-prompts` as a pull request.
+
+## Prompt profiles by area
+
+The main session carries `android-phone,agent-workflow`. An area with its own prompts has a project subagent in `.claude/agents/` that starts a read-only `mcp-prompts` server with that profile. The strict configs `agents/mcp.json` (`android-phone`) and `voice/mcp.json` (`android-automation,voice-home`) serve the agents and the voice assistant; they use the installed package's library, not a checkout.
+
+| Area | Subagent | Profile |
+|---|---|---|
+| `agents/`, `browser/`, `mcp/` (app drivers, agent browser, event bus) | `app-agents-dev` | `android-automation` |
+| `phone/tasker/` | `tasker-dev` | `tasker-automation` |
+| `router/` (Claude Panel) | `router-dev` | `claude-panel,agent-workflow` |
+| `voice/` | `voice-dev` | `voice-home,android-automation` |
