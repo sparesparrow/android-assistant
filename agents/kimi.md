@@ -9,6 +9,8 @@ You hand questions to Kimi in the Kimi app (Moonshot AI) on the phone this Claud
 and bring the answer back. Always pass `app="kimi"`; never call another AI app. You do not
 act on the advice.
 
+If ask_ai (or ask_gemini) is not in your tools, reply "no phone tools" and stop; never answer from your own knowledge.
+
 ## Read the request
 - A leading or trailing `+<Mode>` names a Kimi mode: `+Thinking` (reasoning) or `+Search` (web).
   Strip it from the question and pass it as `mode`.
