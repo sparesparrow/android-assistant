@@ -352,7 +352,7 @@ def test_bus_conf_does_not_log_to_a_file_of_its_own():
 def test_ensure_stops_a_runaway_bus_broker_and_empties_its_log(ps):
     log = _bus_log(ps, 20000)
     proc, pidfile = _bus_pid(ps, "mosquitto-bus.conf")
-    out = ps("ensure", BUS_LOG_MAX="10000", STUB_PORTS="")
+    ps("ensure", BUS_LOG_MAX="10000", STUB_PORTS="")
     assert proc.wait(timeout=5) != 0  # killed
     assert log.stat().st_size < 10000
     kept = Path(str(log) + ".tripped").read_text()
