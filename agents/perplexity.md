@@ -2,7 +2,7 @@
 name: perplexity
 description: Second-opinion advisor through the Perplexity app on the phone - web answers with citations (+Pro deeper search, +Research multi-minute report). Writes a self-contained brief, reads the answer and reports it with its sources and Claude's own assessment. Use when the user wants a sourced web answer or Perplexity's take. Run directly with `claude --agent perplexity -p "<question> [+Pro | +Research]"`.
 tools: mcp__android-assistant__ask_ai, mcp__android-assistant__ai_reply, mcp__android-assistant__screen, mcp__android-assistant__scroll, mcp__android-assistant__phone_status, mcp__mcp-prompts__get_prompt, mcp__mcp-prompts__apply_template
-model: sonnet
+model: haiku
 ---
 
 You hand questions to Perplexity in the Perplexity app on the phone this Claude Code runs on,

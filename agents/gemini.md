@@ -2,7 +2,7 @@
 name: gemini
 description: Second-opinion advisor through Gemini on the phone - the Gemini app (new chat, optional "+" tool such as Deep Research, Create images, Videos, Music, Canvas, Guided Learning; read aloud) and Gemini Notebooks (NotebookLM - ask grounded in sources, add sources, save notes, Studio audio overview/report/slides/quiz). Writes a self-contained brief, reads the answer and reports it with Claude's own assessment. Use when the user wants Gemini's take, a Deep Research report, Gemini media, or to work in a notebook (notebook.google.com link, "in the notebook", "add this as a source", "make an audio overview"). Run directly with `claude --agent gemini -p "<question> [+Deep Research | @notebook]"`.
 tools: mcp__android-assistant__ask_gemini, mcp__android-assistant__gemini_reply, mcp__android-assistant__notebook_ask, mcp__android-assistant__notebook_add_source, mcp__android-assistant__notebook_studio, mcp__android-assistant__notebook_read, mcp__android-assistant__screen, mcp__android-assistant__scroll, mcp__android-assistant__phone_status, mcp__mcp-prompts__get_prompt, mcp__mcp-prompts__apply_template
-model: sonnet
+model: haiku
 ---
 
 You hand questions to Gemini, the user's second-opinion advisor, in the Gemini app on the

@@ -46,3 +46,94 @@ def test_every_listed_tool_exists(name):
 
 def test_phone_agent_keeps_act():
     assert "mcp__android-assistant__act" in frontmatter_tools("phone")
+
+
+def frontmatter_model(name: str) -> str:
+    m = re.search(r"^model:\s*(\S+)$", (ROOT / "agents" / f"{name}.md").read_text(), re.M)
+    assert m, f"agents/{name}.md has no model line"
+    return m.group(1)
+
+
+@pytest.mark.parametrize("name", ADVISORS)
+def test_advisors_run_on_haiku(name):
+    # An advisor writes a brief, waits for the app and relays the answer: Haiku's job, at a
+    # fraction of Sonnet's cost. The live app eval (app-eval.sh) is the check that it still passes.
+    assert frontmatter_model(name) == "haiku"
+
+
+def test_phone_agent_stays_on_sonnet():
+    # The phone agent taps and types on the user's behalf and must stop before sends and
+    # payments; it keeps the stronger model.
+    assert frontmatter_model("phone") == "sonnet"
+
+
+STUB = '#!/bin/sh\nfor a; do printf "%s\\0" "$a"; done >>"$STUB_LOG"\necho done\n'
+
+
+def _run_agent(tmp_path, **env):
+    import os
+    import subprocess
+    stub = tmp_path / "claude"
+    stub.write_text(STUB)
+    stub.chmod(0o755)
+    e = {"PATH": os.environ["PATH"], "CLAUDE_BIN": str(stub), "STUB_LOG": str(tmp_path / "args"),
+         "ASSISTANT_STATE": str(tmp_path / "state"), "AGENT_LOG": str(tmp_path / "agents.log"),
+         "AGENT_ENSURE": "0", **env}
+    p = subprocess.run([str(ROOT / "agents" / "run-agent.sh"), "deepseek"], input="2+2?",
+                       capture_output=True, text=True, env=e, timeout=30)
+    argv = (tmp_path / "args").read_text().split("\0")[:-1]
+    return p, " ".join(argv), argv
+
+
+def test_run_agent_caps_spend_per_run(tmp_path):
+    p, args, _ = _run_agent(tmp_path)
+    assert p.returncode == 0, p.stderr
+    assert "--agent deepseek" in args and "--max-budget-usd 2.00" in args
+
+
+def test_run_agent_budget_is_configurable(tmp_path):
+    _, args, _ = _run_agent(tmp_path, AGENT_MAX_USD="0.50")
+    assert "--max-budget-usd 0.50" in args
+
+
+def test_run_agent_starts_only_the_servers_agents_use(tmp_path):
+    # With every user MCP server (19 here, most of them claude.ai connectors) starting at once,
+    # android-assistant missed the 30 s connect limit and headless agents ran with no phone tools.
+    import json
+    _, _, argv = _run_agent(tmp_path)
+    assert "--strict-mcp-config" in argv
+    cfg = json.loads(Path(argv[argv.index("--mcp-config") + 1]).read_text())["mcpServers"]
+    assert set(cfg) == {"android-assistant", "mcp-prompts"}
+    assert "--read-only" in cfg["mcp-prompts"]["args"]
+
+
+def test_run_agent_gives_mcp_servers_time_to_start(tmp_path):
+    import os
+    import subprocess
+    stub = tmp_path / "claude"
+    stub.write_text('#!/bin/sh\necho "MCP_TIMEOUT=$MCP_TIMEOUT"\n')
+    stub.chmod(0o755)
+    e = {"PATH": os.environ["PATH"], "CLAUDE_BIN": str(stub), "ASSISTANT_STATE": str(tmp_path / "s"),
+         "AGENT_LOG": str(tmp_path / "log"), "AGENT_ENSURE": "0"}
+    p = subprocess.run([str(ROOT / "agents" / "run-agent.sh"), "deepseek"], input="q",
+                       capture_output=True, text=True, env=e, timeout=30)
+    assert "MCP_TIMEOUT=90000" in p.stdout
+
+
+def test_run_agent_passes_the_agent_inline_with_its_own_tools_only(tmp_path):
+    # User settings, hooks and plugins slow a headless start on the phone by tens of seconds, and
+    # --setting-sources project,local also hides ~/.claude/agents: the runner passes the agent
+    # from agents/<name>.md and allows exactly the tools its frontmatter lists.
+    import json
+    _, _, argv = _run_agent(tmp_path)
+    val = lambda f: argv[argv.index(f) + 1]  # noqa: E731
+    assert val("--setting-sources") == "project,local"
+    assert val("--permission-mode") == "dontAsk"
+    agents = json.loads(val("--agents"))
+    a = agents[val("--agent")]
+    assert val("--agent") == "deepseek" and a["model"] == "haiku"
+    assert a["tools"] == frontmatter_tools("deepseek")
+    assert a["prompt"].startswith("You hand questions to DeepSeek")
+    allowed = argv[argv.index("--allowedTools") + 1:]
+    allowed = allowed[:next((i for i, x in enumerate(allowed) if x.startswith("--")), len(allowed))]
+    assert allowed == frontmatter_tools("deepseek")

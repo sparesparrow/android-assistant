@@ -12,6 +12,13 @@ AGENTS_DIR=${AGENTS_DIR:-$HERE}
 STATE=${ASSISTANT_STATE:-/root/phone/state}
 LOG=${AGENT_LOG:-/root/phone/logs/agents.log}
 PROMPT_MAX=8000
+# Spend cap per run (client-side estimate, counts subagents); a runaway loop stops here.
+MAX_USD=${AGENT_MAX_USD:-2.00}
+CLAUDE_BIN=${CLAUDE_BIN:-claude}
+# Only the two servers agents use (agents/mcp.json): with every user MCP server starting at once
+# (most of them claude.ai connectors) android-assistant missed the 30 s connect limit and the
+# agent ran without phone tools. MCP_TIMEOUT gives slow starts on the phone more room.
+export MCP_TIMEOUT=${MCP_TIMEOUT:-90000}
 export PATH="/root/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH" HOME=/root
 
 if [ "${1:-}" = --ssh ]; then
@@ -39,8 +46,10 @@ notify() {  # title, text: phone notification over the adb loopback (as the MCP 
 }
 
 # ensure never runs su (mic down -> plain adb child + note in ensure.log); root is pa-restart at a tty
-command -v phone-services >/dev/null 2>&1 && phone-services ensure >/dev/null 2>&1
-[ -x /root/phone/phone-services ] && /root/phone/phone-services ensure >/dev/null 2>&1
+if [ "${AGENT_ENSURE:-1}" = 1 ]; then
+  command -v phone-services >/dev/null 2>&1 && phone-services ensure >/dev/null 2>&1
+  [ -x /root/phone/phone-services ] && /root/phone/phone-services ensure >/dev/null 2>&1
+fi
 
 exec 9>"$STATE/agent.lock"
 flock -w 600 9 || { log "busy: another agent kept the phone for 10 min"; notify "Claude $agent" "busy: another agent is using the phone"; exit 75; }
@@ -48,7 +57,16 @@ flock -w 600 9 || { log "busy: another agent kept the phone for 10 min"; notify 
 export PHONE_SCREEN_LOCK=held
 log "start (${#prompt} chars)"
 start=$(date +%s)
-out=$(cd /root && timeout 1800 claude --agent "$agent" -p "$prompt" </dev/null 2>>"$LOG"); rc=$?
+# The agent comes inline from agents/<name>.md: --setting-sources project,local skips the user's
+# hooks, plugins and ~/.claude/agents (tens of seconds of startup on the phone), so the runner
+# allows exactly the tools the agent's frontmatter lists.
+def=$(python3 -I "$HERE/agent-def.py" "$AGENTS_DIR/$agent.md" "$agent" json) &&
+  mapfile -t tools < <(python3 -I "$HERE/agent-def.py" "$AGENTS_DIR/$agent.md" "$agent" tools) ||
+  { log "bad agent file"; echo "agents/$agent.md has no valid frontmatter" >&2; exit 2; }
+out=$(cd /root && timeout 1800 "$CLAUDE_BIN" --agents "$def" --agent "$agent" -p "$prompt" \
+  --setting-sources project,local --strict-mcp-config --mcp-config "$HERE/mcp.json" \
+  --permission-mode dontAsk --max-budget-usd "$MAX_USD" --allowedTools "${tools[@]}" \
+  </dev/null 2>>"$LOG"); rc=$?
 log "end rc=$rc $(( $(date +%s) - start ))s"
 [ $rc -eq 0 ] && [ -n "$out" ] || out="agent $agent failed (rc=$rc); see $LOG"
 [ "$origin" = shell ] || notify "Claude $agent" "$out"

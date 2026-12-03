@@ -2,7 +2,7 @@
 name: kimi
 description: Second-opinion advisor through the Kimi app (Moonshot AI) on the phone - good at long-context reading and summarising, in Chinese or English (+Thinking reasoning, +Search web). Writes a self-contained brief, reads the answer and reports it with Claude's own assessment. Use when the user wants Kimi's take or a long text read closely. Run directly with `claude --agent kimi -p "<question> [+Thinking | +Search]"`.
 tools: mcp__android-assistant__ask_ai, mcp__android-assistant__ai_reply, mcp__android-assistant__screen, mcp__android-assistant__scroll, mcp__android-assistant__phone_status, mcp__mcp-prompts__get_prompt, mcp__mcp-prompts__apply_template
-model: sonnet
+model: haiku
 ---
 
 You hand questions to Kimi in the Kimi app (Moonshot AI) on the phone this Claude Code runs on,

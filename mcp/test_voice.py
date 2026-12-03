@@ -603,6 +603,8 @@ def va(tmp_path):
         last = lastf.read_text().splitlines() if lastf.exists() else []
         return p, stub, lat, last
     run.wav = str(tmp_path / "in.wav")
+    run.stub = lambda n: ((tmp_path / "stub" / n).read_text().splitlines()  # noqa: E731
+                          if (tmp_path / "stub" / n).exists() else [])
     run.dir = v
     return run
 
@@ -624,6 +626,19 @@ def test_assistant_speak_streams_first_sentence_and_logs_latency(va):
     assert f["outcome"] == "ok" and f["model"] == "haiku" and f["mode"] == "speak" and f["t_rec_end"] == "0"
     for k in ("t_stt_done", "t_first_token", "t_first_audio", "t_done"):
         assert int(f[k]) > 0
+
+
+def test_assistant_keeps_the_system_prompt_stable_for_the_prompt_cache(va):
+    # A clock in --append-system-prompt changes the system prompt every minute, so the prompt
+    # cache misses on every turn; the time rides in the user message instead.
+    va("--text", "hi", VA_NOW="Tuesday 2 December 2026, 23:59")
+    va("--text", "hi", VA_NOW="Wednesday 3 December 2026, 00:01")
+    first, second = va.stub("claude")
+    sysp = lambda a: a.split("--append-system-prompt ", 1)[1].split(" --allowedTools", 1)[0]  # noqa: E731
+    assert sysp(first) == sysp(second)
+    assert "{{current_time}}" not in sysp(first) and "2026" not in sysp(first)
+    assert first.startswith("-p [Tuesday 2 December 2026, 23:59] hi ")
+    assert second.startswith("-p [Wednesday 3 December 2026, 00:01] hi ")
 
 
 def test_assistant_claude_runs_isolated(va):

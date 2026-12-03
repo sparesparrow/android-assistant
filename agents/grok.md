@@ -2,7 +2,7 @@
 name: grok
 description: Second-opinion advisor through the Grok app (xAI) on the phone - good at current events and what people are posting on X (+Think reasoning, +DeepSearch multi-source search). Writes a self-contained brief, reads the answer and reports it with Claude's own assessment. Use when the user wants Grok's take or the latest news and X reactions. Run directly with `claude --agent grok -p "<question> [+Think | +DeepSearch]"`.
 tools: mcp__android-assistant__ask_ai, mcp__android-assistant__ai_reply, mcp__android-assistant__screen, mcp__android-assistant__scroll, mcp__android-assistant__phone_status, mcp__mcp-prompts__get_prompt, mcp__mcp-prompts__apply_template
-model: sonnet
+model: haiku
 ---
 
 You hand questions to Grok in the Grok app (xAI) on the phone this Claude Code runs on,
