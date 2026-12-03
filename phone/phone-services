@@ -16,6 +16,7 @@
 #   Magisk su only from pa-restart / pa-stop with a tty on stdin (a human at a terminal). ensure, watch
 #   and headless callers (claude -p, Tasker, agent sshd) never run su: mic down -> plain adb child + log.
 set -u
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 P=${PHONE_DIR:-/root/phone}   # overridable for tests (test_phone_services.py)
 T=/data/data/com.termux/files
 TH=$T/home
@@ -91,6 +92,12 @@ va_stop() {  # by pid file: pkill -f patterns can match the caller's own command
   tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -q 'http_trigger\.py' || return 0
   kill "$pid" 2>/dev/null; sleep 1
 }
+bus_up() { port_open 1884; }
+bus_start() {  # loopback-only broker for phone events (mcp-prompts#140); never the MIA broker on 1883
+  command -v mosquitto >/dev/null 2>&1 || return 1
+  setsid nohup mosquitto -c "$HERE/mosquitto-bus.conf" >/dev/null 2>&1 8>&- 9>&- &
+  for _ in 1 2 3 4 5; do sleep 1; bus_up && return 0; done; return 1
+}
 AGENT_SSHD_CFG=${AGENT_SSHD_CFG:-/root/android-assistant/agents/sshd_config}
 AGENT_KEYS=$P/state/agent_authorized_keys
 agent_sshd_up() { port_open 8023; }
@@ -115,6 +122,7 @@ case "${1:-status}" in
       pa_up && echo "mic ok" || { pa_start && echo "mic started as adb child, no su (dies with adbd) - for a lasting one run: phone-services pa-restart" ||
                                   echo "mic DOWN - run: phone-services pa-restart"; }
       va_up && echo "va-http ok" || { va_start && echo "va-http started" || echo "va-http FAILED"; }
+      bus_up && echo "bus ok" || { bus_start && echo "bus started" || echo "bus FAILED"; }
       eval_watch_wanted && { eval_watch_up && echo "app-eval watch ok" || { eval_watch_start; echo "app-eval watch started"; }; }
       agent_sshd_up && echo "agent-sshd ok" || { agent_sshd_start; case $? in 0) echo "agent-sshd started" ;; 2) ;; *) echo "agent-sshd FAILED" ;; esac; }
     } >>"$P/logs/ensure.log" 2>&1 ;;
@@ -125,6 +133,7 @@ case "${1:-status}" in
     adb_up && echo "adb      : OK ($SERIAL)" || echo "adb      : DOWN (port 5555 $(port_open 5555 && echo open || echo closed))"
     pa_up && echo "mic      : OK (pulse 127.0.0.1:4713, OpenSL_ES_source)" || echo "mic      : DOWN"
     va_up && echo "va-http  : OK (127.0.0.1:8780, token in $VA/state/http-token)" || echo "va-http  : DOWN"
+    bus_up && echo "bus      : OK (127.0.0.1:1884)" || echo "bus      : DOWN"
     port_open 8022 && echo "native   : sshd on 8022$( native true 2>/dev/null && echo ', key login OK' || echo ', key login FAILED')" \
                    || echo "native   : sshd not running"
     eval_watch_wanted && { eval_watch_up && echo "app-eval : watching for app updates" || echo "app-eval : watcher DOWN"; }

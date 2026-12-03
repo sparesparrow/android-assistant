@@ -25,7 +25,9 @@ PREFIX = "phone/events/"
 KIND = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")  # same rule as server.EVENT_KIND
 FIELDS = ("source_pkg", "title", "text", "when", "id")
 TEXT_MAX = 1000
-HOST = os.environ.get("MQTT_HOST", "127.0.0.1")
+# the phone event bus is its own loopback broker, never the MIA broker on 1883 (mia-sim binds that to 0.0.0.0)
+BUS_HOST = os.environ.get("BUS_HOST", "127.0.0.1")
+BUS_PORT = int(os.environ.get("BUS_PORT", "1884"))
 
 
 def build_event(kind: str, source_pkg: str = "", title: str = "", text: str = "", id: str = "",
@@ -50,8 +52,8 @@ def from_notif_wait(line: str, kind: str = "notification") -> dict:
                        text=d.get("text", ""), id=d.get("key", ""), when=d.get("when"))
 
 
-def command(ev: dict, host: str = HOST) -> list[str]:
-    return ["mosquitto_pub", "-h", host, "-t", PREFIX + ev["kind"], "-m", json.dumps(ev, ensure_ascii=False)]
+def command(ev: dict, host: str = BUS_HOST, port: int = BUS_PORT) -> list[str]:
+    return ["mosquitto_pub", "-h", host, "-p", str(port), "-t", PREFIX + ev["kind"], "-m", json.dumps(ev, ensure_ascii=False)]
 
 
 def main(argv: list[str] | None = None) -> int:

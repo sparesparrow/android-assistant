@@ -42,6 +42,7 @@ esac''',
     "ssh": r'''echo "ssh $*" >>"$STUB_DIR/calls.log"; exit 0''',
     "sleep": r'''exit 0''',
     "pkill": r'''echo "pkill $*" >>"$STUB_DIR/calls.log"; exit 1''',
+    "mosquitto": r'''echo "mosquitto $*" >>"$STUB_DIR/calls.log"; exit 0''',
 }
 
 
@@ -100,14 +101,15 @@ def test_status_all_up(ps):
     assert out[0].startswith("adb      : OK (127.0.0.1:5555)")
     assert out[1].startswith("mic      : OK")
     assert out[2].startswith("va-http  : OK")
-    assert out[3] == "native   : sshd on 8022, key login OK"
-    assert out[4] == "agents   : not installed (assistant/agents/install.sh)"
+    assert out[3] == "bus      : DOWN"
+    assert out[4] == "native   : sshd on 8022, key login OK"
+    assert out[5] == "agents   : not installed (assistant/agents/install.sh)"
 
 
 def test_status_all_down(ps):
     out = ps("status", STUB_PORTS="").stdout.splitlines()
     assert out == ["adb      : DOWN (port 5555 closed)", "mic      : DOWN",
-                   "va-http  : DOWN", "native   : sshd not running",
+                   "va-http  : DOWN", "bus      : DOWN", "native   : sshd not running",
                    "agents   : not installed (assistant/agents/install.sh)"]
 
 
@@ -303,3 +305,16 @@ def test_native_without_key_fails_cleanly(ps):
     p = ps("native", "true", PHONE_SSH_KEY=str(ps.dir / "missing"))
     assert p.returncode == 1 and "no key" in p.stderr
     assert not [c for c in ps.calls() if c.startswith("ssh")]
+
+
+def test_phone_services_status_reports_bus(ps):
+    up = ps("status", STUB_PORTS="1884").stdout
+    assert "bus      : OK (127.0.0.1:1884)" in up
+    assert "bus      : DOWN" in ps("status", STUB_PORTS="").stdout
+
+
+def test_bus_conf_is_loopback_only():
+    conf = (SCRIPT.parent / "mosquitto-bus.conf").read_text()
+    listeners = [l.strip() for l in conf.splitlines() if l.strip().startswith("listener")]
+    assert listeners == ["listener 1884 127.0.0.1"]
+    assert "persistence false" in conf
