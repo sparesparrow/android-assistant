@@ -318,3 +318,10 @@ def test_bus_conf_is_loopback_only():
     listeners = [l.strip() for l in conf.splitlines() if l.strip().startswith("listener")]
     assert listeners == ["listener 1884 127.0.0.1"]
     assert "persistence false" in conf
+
+
+def test_pa_restart_never_uses_su_when_the_phone_is_set_to_unrooted(ps):
+    ps.rules("0 *test -x /data/local/tmp/pa/bin/pulseaudio*", "0 *nohup sh*")
+    p = ps("pa-restart", adb_up=True, tty=True, STUB_PORTS="4713", STUB_PA_UP="1", ASSISTANT_ROOT="no")
+    assert not [c for c in ps.calls() if "su -c" in c]
+    assert "unrooted" in p.stderr

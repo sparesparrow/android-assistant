@@ -17,6 +17,7 @@
 #   and headless callers (claude -p, Tasker, agent sshd) never run su: mic down -> plain adb child + log.
 set -u
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+. "$HERE/mode.sh"
 P=${PHONE_DIR:-/root/phone}   # overridable for tests (test_phone_services.py)
 T=/data/data/com.termux/files
 TH=$T/home
@@ -140,8 +141,10 @@ case "${1:-status}" in
     agent_sshd_up && echo "agents   : sshd on 8023 (Tasker -> PRoot agent runs)" \
                   || { [ -s "$AGENT_KEYS" ] && echo "agents   : sshd DOWN" || echo "agents   : not installed (assistant/agents/install.sh)"; } ;;
   pa-restart) shift; [ -t 0 ] && SU_OK=1 || echo "no tty: not using su, mic server runs as a plain adb child" >&2
+    [ "$(aa_root_setting)" = no ] && { SU_OK=0; echo "unrooted (ASSISTANT_ROOT=no): not using su, mic server runs as a plain adb child" >&2; }
     pa_start "${1:-}" && echo "mic server up" ;;
   pa-stop) [ -t 0 ] && SU_OK=1
+    [ "$(aa_root_setting)" = no ] && SU_OK=0
     pa_kill && echo stopped || { echo "still running"; [ $SU_OK = 1 ] || echo "no tty: su not tried; run phone-services pa-stop in a terminal" >&2; } ;;
   va-restart) va_stop; va_start && echo "va-http up on 8780" ;;
   test-mic)

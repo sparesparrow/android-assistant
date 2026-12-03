@@ -25,6 +25,7 @@ tarball, the two skill bundles and `SHA256SUMS`.
 - The voice pipeline passes the time in the message instead of the system prompt, so the system
   prompt stays the same between turns and the prompt cache holds.
 
+- Rooted or unrooted is a user setting, `ASSISTANT_ROOT=auto|yes|no` (`mcp/mode.py`, `phone/mode.sh`); root-only entry points refuse at once on an unrooted phone, and `phone_status` shows the mode.
 - `wait_event` and `event-pub.py` use the bus port (`BUS_HOST`/`BUS_PORT`), not the MIA broker.
 
 ### Fixed

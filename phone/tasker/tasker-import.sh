@@ -9,6 +9,8 @@
 # delete $TASKER_IMPORT_DEST too (see import-claude-panel.sh), so a failed run leaves no copy.
 # Tasker's IntentHandler file:// handler only copies files into Tasker/profiles; it does not import.
 
+# shellcheck source=../mode.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../mode.sh"
 TASKER_SERIAL=${DROID_SERIAL:-127.0.0.1:5555}
 TASKER_PKG=net.dinglisch.android.taskerm
 TASKER_BACKUP=/data/data/$TASKER_PKG/files/autobackup.xml
@@ -18,6 +20,8 @@ _tasker_mtime() { _tasker_adb shell "su -c 'stat -c %Y $TASKER_BACKUP'" 2>/dev/n
 
 tasker_import() {
   local src=$1 name=$2 dest before now
+  # the importer waits for autobackup.xml to change, and only root can read it
+  (aa_require_root "Tasker import") || return 3
   case $name in *.prf.xml|*.tsk.xml|*.prj.xml) ;; *) echo "tasker_import: $name: need .prf/.tsk/.prj.xml" >&2; return 2 ;; esac
   dest=/sdcard/Download/$name
   TASKER_IMPORT_DEST=$dest

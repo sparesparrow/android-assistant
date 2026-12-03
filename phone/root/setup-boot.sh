@@ -6,6 +6,11 @@
 #   - Termux's sshd on 127.0.0.1:8022 (key auth only) as the Termux user
 # Undo: rm /data/adb/service.d/98-phone-services.sh
 set -e
+# ASSISTANT_ROOT=no is the user's setting for an unrooted phone (mcp/mode.py); Termux has no mode.sh
+if [ "${ASSISTANT_ROOT:-}" = no ] || [ "$(id -u)" != 0 ]; then
+  echo "Boot script setup needs root; this phone is set to unrooted (ASSISTANT_ROOT=no in ~/.config/android-assistant/config.env)" >&2
+  exit 3
+fi
 SVC=/data/adb/service.d/98-phone-services.sh
 TUID=$(stat -c %u /data/data/com.termux)
 mkdir -p /data/adb/service.d

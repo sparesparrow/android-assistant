@@ -31,6 +31,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import mode  # ASSISTANT_ROOT: rooted or unrooted
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.types import ToolAnnotations
 
@@ -253,7 +254,7 @@ def phone_status() -> str:
     """Health of the phone integration (adb link, mic/speaker server, voice trigger, native ssh)
     plus battery, screen state, the foreground app, the mic server's pid/ppid/uptime and adbd's
     start time (adbd restarts on every screen lock/unlock). Call first when something fails."""
-    parts = [_run([PHONE_SERVICES, "status"], timeout=40)[1]]
+    parts = [_run([PHONE_SERVICES, "status"], timeout=40)[1], f"root     : {mode.describe()}"]
     _, batt = _adb("dumpsys battery | grep -E 'level|status|AC powered|USB powered'")
     _, power = _adb("dumpsys power 2>/dev/null | grep -m2 -E 'mWakefulness=|mHoldingDisplaySuspendBlocker'")
     _, locked = _adb("dumpsys window 2>/dev/null | grep -m1 -E 'mDreamingLockscreen|isKeyguardShowing|mShowingLockscreen'")

@@ -48,6 +48,9 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "mcp"))
+import mode  # noqa: E402  (ASSISTANT_ROOT: rooted or unrooted)
+
 PKG = "net.dinglisch.android.taskerm"
 LIVE = f"/data/data/{PKG}/files/autobackup.xml"
 ASSIST_EVENT = "201"   # Assistance Request: the assistant gesture (long-press power)
@@ -428,6 +431,11 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--force", action="store_true")
     a = ap.parse_args(argv)
+    if not (a.cmd == "edit" or (a.cmd == "collisions" and a.arg)):   # these work on files; the rest read or write the live config
+        try:
+            mode.require_root("Tasker editing")
+        except mode.RootRequired as e:
+            sys.exit(str(e))
     if a.cmd == "push":                    # push has no dry run
         confirm_root_write("push the edited work copy over Tasker's live config")
     elif a.cmd == "restore":

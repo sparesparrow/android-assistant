@@ -82,6 +82,25 @@ mcp/.venv/bin/python mcp/remote.py --host 100.x.y.z --allowed-hosts phone.tailne
 The desktop side (`claude mcp add --transport http …`) and the matching mcp-prompts server are in
 [docs/10, Remote use over Tailscale](https://github.com/sparesparrow/mcp-prompts/blob/main/docs/10-android-automation.md#remote-use-over-tailscale).
 
+## Unrooted phones
+
+Root is optional. The setting `ASSISTANT_ROOT=auto|yes|no` (environment first, then
+`~/.config/android-assistant/config.env`) says which. `auto`, the default, asks the phone whether a
+`su` binary exists (it never runs su); `phone_status` shows the result on its `root` line. A
+feature that needs root stops at once with `<feature> needs root; this phone is set to unrooted
+(ASSISTANT_ROOT=no in ~/.config/android-assistant/config.env)`.
+
+| Needs root | Without root |
+|---|---|
+| `phone/tasker/tasker-edit.py` (read, edit and push Tasker's config) | build a project with `build-*.py` and import it by hand: `adb push`, then open the file in Tasker's importer |
+| `phone/tasker/tasker-import.sh`, `import-claude-listen.sh` (they wait on Tasker's saved config) | same, tap YES yourself |
+| `phone/root/setup-boot.sh` (boot-time mic server and sshd) | `phone-services ensure` keeps the mic server up as a plain adb child |
+| the Tasker digest in `notebook_export.py` (skipped, the skills still export) | |
+
+The screen tools, `open`, `act`, notifications, the advisors, the voice pipeline and the event bus
+need no root. Without root, adb is the transport: on Android 11+ use wireless debugging
+(`adb pair HOST:PORT`, then `adb connect HOST:PORT`) and set `DROID_SERIAL` to that address.
+
 ## Tests and CI
 
 ```bash
