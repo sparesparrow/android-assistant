@@ -325,3 +325,76 @@ def test_pa_restart_never_uses_su_when_the_phone_is_set_to_unrooted(ps):
     p = ps("pa-restart", adb_up=True, tty=True, STUB_PORTS="4713", STUB_PA_UP="1", ASSISTANT_ROOT="no")
     assert not [c for c in ps.calls() if "su -c" in c]
     assert "unrooted" in p.stderr
+
+
+def _bus_log(ps, size):
+    logs = ps.dir / "phone" / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    log = logs / "mosquitto-bus.log"
+    log.write_text("1: Error in epoll waiting: Function not implemented.\n" * (size // 55 + 1))
+    return log
+
+
+def _bus_pid(ps, *argv):
+    state = ps.dir / "phone" / "state"
+    state.mkdir(parents=True, exist_ok=True)
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", *argv])
+    (state / "bus.pid").write_text(f"{proc.pid}\n")
+    return proc, state / "bus.pid"
+
+
+def test_bus_conf_does_not_log_to_a_file_of_its_own():
+    conf = (SCRIPT.parent / "mosquitto-bus.conf").read_text()
+    assert "log_dest stderr" in conf and "log_dest file" not in conf
+    assert not [l for l in conf.splitlines() if l.strip() and not l.startswith("#") and "#" in l]  # no inline comments
+
+
+def test_ensure_stops_a_runaway_bus_broker_and_empties_its_log(ps):
+    log = _bus_log(ps, 20000)
+    proc, pidfile = _bus_pid(ps, "mosquitto-bus.conf")
+    out = ps("ensure", BUS_LOG_MAX="10000", STUB_PORTS="")
+    assert proc.wait(timeout=5) != 0  # killed
+    assert log.stat().st_size < 10000
+    kept = Path(str(log) + ".tripped").read_text()
+    assert "Function not implemented" in kept and len(kept) < 4000  # evidence kept, bounded
+    assert (ps.dir / "phone" / "state" / "bus.tripped").exists()
+    assert "bus log passed" in (ps.dir / "phone" / "logs" / "ensure.log").read_text()
+    assert not [c for c in ps.calls() if c.startswith("mosquitto")]  # held back, not restarted at once
+
+
+def test_ensure_leaves_a_small_bus_log_and_broker_alone(ps):
+    log = _bus_log(ps, 2000)
+    size = log.stat().st_size
+    proc, _ = _bus_pid(ps, "mosquitto-bus.conf")
+    try:
+        ps("ensure", BUS_LOG_MAX="10000", STUB_PORTS="1884")
+        assert proc.poll() is None and log.stat().st_size == size
+        assert not Path(str(log) + ".tripped").exists()
+    finally:
+        proc.kill()
+
+
+def test_bus_guard_ignores_a_stale_pid_of_an_unrelated_process(ps):
+    _bus_log(ps, 20000)
+    proc, _ = _bus_pid(ps, "something-else")
+    try:
+        ps("ensure", BUS_LOG_MAX="10000", STUB_PORTS="")
+        assert proc.poll() is None
+    finally:
+        proc.kill()
+
+
+def test_bus_restarts_after_the_hold_back_window(ps):
+    state = ps.dir / "phone" / "state"
+    state.mkdir(parents=True)
+    (state / "bus.tripped").write_text(f"{int(time.time())}\n")
+    ps("ensure", STUB_PORTS="")
+    assert not [c for c in ps.calls() if c.startswith("mosquitto")]
+    (state / "bus.tripped").write_text(f"{int(time.time()) - 700}\n")
+    ps("ensure", STUB_PORTS="")
+    assert [c for c in ps.calls() if c.startswith("mosquitto -c")]
+
+
+def test_bus_start_sends_stderr_to_the_capped_log_and_records_the_pid(ps):
+    ps("ensure", STUB_PORTS="")
+    assert (ps.dir / "phone" / "state" / "bus.pid").read_text().strip().isdigit()
