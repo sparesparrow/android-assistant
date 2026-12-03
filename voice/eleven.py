@@ -5,8 +5,9 @@
   eleven.py tts <out.mp3> < text      -> writes the mp3
   eleven.py health [--reset]          -> which remote engines are cooling down (reset: none)
 
-If ElevenLabs TTS fails (quota used up, bad key, no network), tts falls back, and says which
-engine spoke in one line on stderr:
+VOICE_TTS=android (the default) speaks with the free engines below and never calls ElevenLabs, so
+text-to-speech needs no key; VOICE_TTS=elevenlabs tries ElevenLabs first. If it fails (quota used
+up, bad key, no network), tts falls back, and says which engine spoke in one line on stderr:
   1. The phone's own Android TTS engine (Google, offline voices), through android-say.sh and the
      Tasker task "Claude Say". It speaks on the phone directly and waits until it has finished;
      `out` then gets a short silent mp3, so callers that play `out` stay as they are.
@@ -358,24 +359,36 @@ def describe(e):
     return f"{type(e).__name__} status={status}: {detail}"
 
 
+def tts_backend():
+    """VOICE_TTS: android (default, free: the phone's own engine, then Edge, then espeak-ng) or
+    elevenlabs (ElevenLabs first, then the same fallbacks)."""
+    v = os.environ.get("VOICE_TTS", "android").strip().lower() or "android"
+    if v not in ("android", "elevenlabs"):
+        sys.exit(f"tts: VOICE_TTS must be android or elevenlabs, not {v!r}")
+    return v
+
+
 def tts(client, out):
     text = sys.stdin.read().strip()
     if not text:
         sys.exit("tts: empty text")
-    try:
-        remote("elevenlabs", eleven_tts, client, text, out)
-        return
-    except Exception as e:
-        if os.environ.get("TTS_OFFLINE_FALLBACK", "1") == "0":
-            raise
-        failed = [f"ElevenLabs: {describe(e)[:200]}"]
+    failed = []
+    if tts_backend() == "elevenlabs":
+        try:
+            remote("elevenlabs", eleven_tts, client, text, out)
+            return
+        except Exception as e:
+            if os.environ.get("TTS_OFFLINE_FALLBACK", "1") == "0":
+                raise
+            failed = [f"ElevenLabs: {describe(e)[:200]}"]
     for name, engine, voice in fallback_chain(text):
         try:
             engine(text, out)
         except Exception as e:
             failed.append(f"{name}: {type(e).__name__}: {str(e)[:120]}")
             continue
-        print(f"tts: spoke with {name} ({voice(text)}) after {'; '.join(failed)}"[:600], file=sys.stderr)
+        print((f"tts: spoke with {name} ({voice(text)})" + (f" after {'; '.join(failed)}" if failed else ""))[:600],
+              file=sys.stderr)
         return
     sys.exit(("tts failed: " + "; ".join(failed))[:600])
 

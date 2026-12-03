@@ -10,7 +10,7 @@ unspoken}; times are ms since --t0-ms (the end of the recording), null if it nev
 t_first_token is the first text token, which may come after tool calls. t_first_audio is when
 the first player process started. unspoken is the cleaned reply text nobody heard ("" when it
 all played); assistant.sh synthesizes it once. On an error result nothing more is spoken.
-TTS goes through eleven.py (ElevenLabs SDK), playback through SoX `play` (PULSE_SERVER env).
+TTS goes through eleven.py (VOICE_TTS: Android's own engine by default, ElevenLabs when chosen), playback through SoX `play` (PULSE_SERVER env).
 Without partial messages, whole `assistant` events are used instead of text deltas.
 """
 from __future__ import annotations
@@ -147,6 +147,9 @@ class Speaker:
         self.last_mp3 = None      # last mp3 played to the end
         self.unspoken = None      # set by rest(): "" when the whole reply was played
         self._thread = None
+        # The phone's own engine speaks inside tts() itself and says one thing at a time: the rest
+        # must wait for the first sentence (ElevenLabs can synthesize it while the first plays).
+        self.serial = os.environ.get("VOICE_TTS", "android").strip().lower() != "elevenlabs"
         self._stamp = time.strftime("%Y%m%d-%H%M%S")
 
     @staticmethod
@@ -213,6 +216,8 @@ class Speaker:
         """Synthesize what follows the first sentence while it is still playing, then play it."""
         reply = clean(reply).strip()
         pending = remainder(reply, self.first_text)
+        if self.serial:
+            self.wait()
         mp3 = self._synth(pending, "b") if pending else None
         self.wait()
         if self.first_text and not self.first_ok:

@@ -20,6 +20,8 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import mode
+
 SKILLS = {
     "android-control": Path("/root/.claude/skills/android-control"),
     "android-assistant": Path("/root/android-assistant/skill/android-assistant"),
@@ -114,6 +116,7 @@ def skill_source(name: str, root: Path) -> str:
 
 # ------------------------------------------------------------------ tasker
 def read_tasker() -> ET.Element:
+    mode.require_root("Exporting the Tasker config")
     p = subprocess.run(["adb", "-s", SERIAL, "shell", f"su -c 'cat {TASKER_BACKUP}'"],
                        capture_output=True, timeout=60)
     raw = p.stdout.decode("utf-8", errors="replace")
@@ -266,7 +269,12 @@ def build(outdir: Path) -> None:
         f = outdir / f"10-skill-{name}.md"
         f.write_text(red(skill_source(name, root)))
         files.append(f)
-    for i, (title, text) in enumerate(chunk_projects(tasker_digest(read_tasker(), red)), 1):
+    try:
+        tasker = read_tasker()
+    except mode.RootRequired as e:      # unrooted: the skills still export, the Tasker digest is skipped
+        print(f"skipping the Tasker digest: {e}", file=sys.stderr)
+        tasker = None
+    for i, (title, text) in enumerate(chunk_projects(tasker_digest(tasker, red)) if tasker is not None else [], 1):
         f = outdir / f"20-tasker-{i:02d}.md"
         f.write_text(text)
         files.append(f)

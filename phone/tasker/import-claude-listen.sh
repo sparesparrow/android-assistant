@@ -11,6 +11,9 @@
 # Tasker's IntentHandler file:// handler only copies the file into Tasker/profiles; it does
 # not import. Prints no token.
 set -euo pipefail
+# shellcheck source=../mode.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../mode.sh"
+aa_require_root "Claude Listen import"
 SERIAL=${DROID_SERIAL:-127.0.0.1:5555}
 TOKEN_FILE=${TOKEN_FILE:-/root/voice-assistant/state/http-token}
 PORT=${VA_PORT:-8780}

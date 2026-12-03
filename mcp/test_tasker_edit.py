@@ -67,6 +67,7 @@ def test_restore_accepts_only_tasker_config():
 
 @pytest.fixture()
 def rooted(tmp_path, monkeypatch):
+    monkeypatch.setenv("ASSISTANT_ROOT", "yes")  # CI runners have no su: do not depend on auto-detection
     sent = []
     monkeypatch.setattr(te, "WORK", tmp_path / "work")
     monkeypatch.setattr(te, "BACKUPS", tmp_path / "backups")

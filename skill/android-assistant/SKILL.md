@@ -6,7 +6,7 @@ description: Use the phone this Claude Code runs on as an assistant through the 
 # Android assistant
 
 Claude Code runs in Debian PRoot inside Termux on a rooted Android 15 phone. This skill ties the
-pieces together. The code lives in `/root/android-assistant/`; `/root/phone` and
+pieces together. Root is a setting (`ASSISTANT_ROOT=auto|yes|no`, README "Unrooted phones"); root-only features refuse with a message naming it. The code lives in `/root/android-assistant/`; `/root/phone` and
 `/root/voice-assistant` are symlinks into it.
 
 ## Map: who owns what

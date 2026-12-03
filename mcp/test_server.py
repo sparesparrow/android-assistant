@@ -2,6 +2,7 @@
 No phone needed: subprocess calls are stubbed.   Run:  .venv/bin/python -m pytest -q
 """
 import importlib
+import io
 import sys
 import time
 from pathlib import Path
@@ -301,3 +302,30 @@ def test_wait_event_reports_an_unreachable_broker(srv, monkeypatch):
     monkeypatch.setattr(srv, "_event_lines", broken)
     out = srv.wait_event("notification", timeout_s=30)
     assert out.startswith("cannot subscribe to the MQTT broker") and "Connection refused" in out
+
+
+def test_wait_event_subscribes_on_the_bus_port(srv, monkeypatch):
+    argv = []
+
+    class P:
+        stdout, stderr = iter(()), io.StringIO("")
+        returncode = 0
+
+        def __init__(self, cmd, **kw):
+            argv.extend(cmd)
+
+        def wait(self, *a):
+            return 0
+
+        def kill(self):
+            pass
+
+    monkeypatch.setattr(srv.subprocess, "Popen", P)
+    srv.wait_event("notification", timeout_s=1)
+    assert argv[0] == "mosquitto_sub" and argv[argv.index("-p") + 1] == "1884"
+    assert argv[argv.index("-h") + 1] == "127.0.0.1"
+
+
+def test_mqtt_publish_still_targets_mia_broker(srv):
+    srv.mqtt_publish("mia/lights/mood", "calm")
+    assert "-p" not in srv.calls[-1] and "1884" not in srv.calls[-1]

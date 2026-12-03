@@ -36,7 +36,7 @@ def test_build_event_truncates_long_text():
 def test_command_is_not_retained_and_uses_the_kind_topic():
     ev = ep.build_event("notification", text="hi", when=1)
     cmd = ep.command(ev, host="127.0.0.1")
-    assert cmd[:5] == ["mosquitto_pub", "-h", "127.0.0.1", "-t", "phone/events/notification"]
+    assert cmd[:7] == ["mosquitto_pub", "-h", "127.0.0.1", "-p", "1884", "-t", "phone/events/notification"]
     assert "-r" not in cmd and json.loads(cmd[cmd.index("-m") + 1]) == ev
 
 
@@ -59,8 +59,13 @@ def test_main_stdin_publishes(monkeypatch):
     monkeypatch.setattr(ep.subprocess, "run", lambda cmd, **k: sent.append(cmd) or type("R", (), {"returncode": 0})())
     monkeypatch.setattr(ep.sys, "stdin", io.StringIO('{"pkg": "a.b", "title": "t", "text": "x", "key": "k"}\n'))
     assert ep.main(["--stdin"]) == 0
-    assert sent and sent[0][4] == "phone/events/notification"
+    assert sent and sent[0][6] == "phone/events/notification"
 
 
 def test_main_bad_kind_exits_2(capsys):
     assert ep.main(["Bad/Kind", "--text", "x", "--dry-run"]) == 2
+
+
+def test_event_pub_uses_the_bus_port_not_mia():
+    cmd = ep.command(ep.build_event("notification", text="hi", when=1))
+    assert cmd[cmd.index("-p") + 1] == "1884" and cmd[cmd.index("-h") + 1] == "127.0.0.1"

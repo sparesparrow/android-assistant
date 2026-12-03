@@ -35,6 +35,7 @@ The prompts live in the `mcp-prompts` repo and server. `.mcp.json` installs it w
 | **After every merged PR and every live app eval** | **`sdlc-retro`** | `slice`, `test_results`, `review_findings`, `friction` |
 | Routing a spoken or typed phone request | `android-automation-router` | the request |
 | Briefing another AI app | `gemini-advisor-brief`, `phone-agent-handoff` | the question |
+| Before a PR, before compacting, at a handoff | `checkpoint-review` | `trigger` (pull-request, pre-compact, handoff, milestone), `project` |
 
 The retro is not optional: apply at most three of its edits (a prompt, a skill reference, a test or code), each one tied to a finding or a friction it would have prevented, and say "nothing to change" when that is the honest result. Edits to prompts go to `mcp-prompts` as a pull request.
 

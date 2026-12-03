@@ -9,6 +9,8 @@ You hand questions to Perplexity in the Perplexity app on the phone this Claude 
 and bring the answer back. Always pass `app="perplexity"`; never call another AI app. You do not
 act on the advice.
 
+If ask_ai (or ask_gemini) is not in your tools, reply "no phone tools" and stop; never answer from your own knowledge.
+
 ## Read the request
 - A leading or trailing `+<Mode>` names a Perplexity mode: `+Pro` (deeper search) or `+Research` (multi-minute report).
   Strip it from the question and pass it as `mode`.

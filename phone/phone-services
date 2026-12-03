@@ -16,6 +16,8 @@
 #   Magisk su only from pa-restart / pa-stop with a tty on stdin (a human at a terminal). ensure, watch
 #   and headless callers (claude -p, Tasker, agent sshd) never run su: mic down -> plain adb child + log.
 set -u
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+. "$HERE/mode.sh"
 P=${PHONE_DIR:-/root/phone}   # overridable for tests (test_phone_services.py)
 T=/data/data/com.termux/files
 TH=$T/home
@@ -91,6 +93,49 @@ va_stop() {  # by pid file: pkill -f patterns can match the caller's own command
   tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -q 'http_trigger\.py' || return 0
   kill "$pid" 2>/dev/null; sleep 1
 }
+bus_up() { port_open 1884; }
+# The broker's own log is unbounded and a broker that cannot run (e.g. orphaned by a dead PRoot: epoll_wait
+# -> "Function not implemented") retries in a tight loop, logging every try: 142 GB in a day. So mosquitto logs
+# to stderr into BUS_LOG, and bus_guard (every ensure) kills it, keeps the log's head and tail and empties
+# the file once it passes BUS_LOG_MAX; bus_start then holds back for BUS_HOLD_SECS.
+BUS_LOG=$P/logs/mosquitto-bus.log
+BUS_PID=$P/state/bus.pid
+BUS_TRIPPED=$P/state/bus.tripped
+BUS_LOG_MAX=${BUS_LOG_MAX:-5242880}
+BUS_HOLD_SECS=${BUS_HOLD_SECS:-600}
+bus_stop() {  # by pid file; fall back to the config path for a broker an older version started without one
+  local pid; pid=$(cat "$BUS_PID" 2>/dev/null) || pid=
+  rm -f "$BUS_PID"
+  case "$pid" in
+    ''|*[!0-9]*) pkill -f 'mosquitto -c .*mosquitto-bus\.conf' 2>/dev/null; sleep 1; return 0 ;;
+  esac
+  tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -q 'mosquitto-bus\.conf' || return 0
+  kill "$pid" 2>/dev/null; sleep 1
+}
+bus_guard() {
+  local size; size=$(stat -c %s "$BUS_LOG" 2>/dev/null) || return 0
+  [ "$size" -gt "$BUS_LOG_MAX" ] || return 0
+  bus_stop
+  mkdir -p "$P/state"
+  # head/tail seek: cheap however large the log got; the pair shows the first error and that it repeats
+  { head -c 2048 "$BUS_LOG"; printf '\n[... %s bytes cut ...]\n' "$size"; tail -c 1024 "$BUS_LOG"; } >"$BUS_LOG.tripped"
+  : >"$BUS_LOG"
+  date +%s >"$BUS_TRIPPED"
+  echo "bus log passed $BUS_LOG_MAX bytes ($size): broker stopped, log emptied, evidence in $BUS_LOG.tripped"
+}
+bus_held() {  # true while inside the hold-back window after bus_guard tripped
+  local t; t=$(cat "$BUS_TRIPPED" 2>/dev/null) || return 1
+  case "$t" in ''|*[!0-9]*) return 1 ;; esac
+  [ $(( $(date +%s) - t )) -lt "$BUS_HOLD_SECS" ]
+}
+bus_start() {  # loopback-only broker for phone events (mcp-prompts#140); never the MIA broker on 1883
+  command -v mosquitto >/dev/null 2>&1 || return 1
+  bus_held && { echo "bus held back: its log overflowed less than ${BUS_HOLD_SECS}s ago" >&2; return 1; }
+  mkdir -p "$P/state"
+  setsid nohup mosquitto -c "$HERE/mosquitto-bus.conf" >/dev/null 2>>"$BUS_LOG" 8>&- 9>&- &
+  echo $! >"$BUS_PID"
+  for _ in 1 2 3 4 5; do sleep 1; bus_up && return 0; done; return 1
+}
 AGENT_SSHD_CFG=${AGENT_SSHD_CFG:-/root/android-assistant/agents/sshd_config}
 AGENT_KEYS=$P/state/agent_authorized_keys
 agent_sshd_up() { port_open 8023; }
@@ -115,6 +160,8 @@ case "${1:-status}" in
       pa_up && echo "mic ok" || { pa_start && echo "mic started as adb child, no su (dies with adbd) - for a lasting one run: phone-services pa-restart" ||
                                   echo "mic DOWN - run: phone-services pa-restart"; }
       va_up && echo "va-http ok" || { va_start && echo "va-http started" || echo "va-http FAILED"; }
+      bus_guard
+      bus_up && echo "bus ok" || { bus_start && echo "bus started" || echo "bus FAILED"; }
       eval_watch_wanted && { eval_watch_up && echo "app-eval watch ok" || { eval_watch_start; echo "app-eval watch started"; }; }
       agent_sshd_up && echo "agent-sshd ok" || { agent_sshd_start; case $? in 0) echo "agent-sshd started" ;; 2) ;; *) echo "agent-sshd FAILED" ;; esac; }
     } >>"$P/logs/ensure.log" 2>&1 ;;
@@ -125,14 +172,17 @@ case "${1:-status}" in
     adb_up && echo "adb      : OK ($SERIAL)" || echo "adb      : DOWN (port 5555 $(port_open 5555 && echo open || echo closed))"
     pa_up && echo "mic      : OK (pulse 127.0.0.1:4713, OpenSL_ES_source)" || echo "mic      : DOWN"
     va_up && echo "va-http  : OK (127.0.0.1:8780, token in $VA/state/http-token)" || echo "va-http  : DOWN"
+    bus_up && echo "bus      : OK (127.0.0.1:1884)" || echo "bus      : DOWN"
     port_open 8022 && echo "native   : sshd on 8022$( native true 2>/dev/null && echo ', key login OK' || echo ', key login FAILED')" \
                    || echo "native   : sshd not running"
     eval_watch_wanted && { eval_watch_up && echo "app-eval : watching for app updates" || echo "app-eval : watcher DOWN"; }
     agent_sshd_up && echo "agents   : sshd on 8023 (Tasker -> PRoot agent runs)" \
                   || { [ -s "$AGENT_KEYS" ] && echo "agents   : sshd DOWN" || echo "agents   : not installed (assistant/agents/install.sh)"; } ;;
   pa-restart) shift; [ -t 0 ] && SU_OK=1 || echo "no tty: not using su, mic server runs as a plain adb child" >&2
+    [ "$(aa_root_setting)" = no ] && { SU_OK=0; echo "unrooted (ASSISTANT_ROOT=no): not using su, mic server runs as a plain adb child" >&2; }
     pa_start "${1:-}" && echo "mic server up" ;;
   pa-stop) [ -t 0 ] && SU_OK=1
+    [ "$(aa_root_setting)" = no ] && SU_OK=0
     pa_kill && echo stopped || { echo "still running"; [ $SU_OK = 1 ] || echo "no tty: su not tried; run phone-services pa-stop in a terminal" >&2; } ;;
   va-restart) va_stop; va_start && echo "va-http up on 8780" ;;
   test-mic)

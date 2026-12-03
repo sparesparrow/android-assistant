@@ -12,7 +12,7 @@ The prompts and scenarios that drive this stack ship in [mcp-prompts](https://gi
 | `agents/` | Claude Code agents: `phone`, `gemini`, `deepseek`, `kimi`, `grok`, `chatgpt`, `perplexity`.<br>• `run-agent.sh` runs them under the one-screen lock.<br>• `app-eval.sh` runs the live app-agent eval (below).<br>• `install.sh` symlinks them into `~/.claude/agents` and installs the Termux `agent-<name>` wrappers.<br>• `sshd_config` is the forced-command sshd that Tasker uses to start agents. |
 | `skill/` | The Claude Code skills `android-assistant` (how this stack fits together) and `android-control` (the `droid` CLI over adb: uiautomator dumps, taps, typing, intents). |
 | `phone/` | Phone services:<br>• the adb loopback, the mic/speaker PulseAudio bundle, the native Termux ssh bridge, the watchdog (`phone-services`);<br>• `notif-wait.py`, which waits for a notification;<br>• `tasker/`: `tasker-edit.py` edits Tasker's config directly, plus task and scene builders and importers. |
-| `voice/` | The hands-free voice pipeline: the assistant gesture → Tasker → an HTTP trigger on 127.0.0.1:8780 → ElevenLabs STT → `claude -p` with these MCP tools → ElevenLabs TTS. |
+| `voice/` | The hands-free voice pipeline: the assistant gesture → Tasker → an HTTP trigger on 127.0.0.1:8780 → ElevenLabs STT → `claude -p` with these MCP tools → text-to-speech (`VOICE_TTS=android`, the default, is Android's own free engine through the Tasker task Claude Say; `VOICE_TTS=elevenlabs` uses ElevenLabs). |
 | `browser/` | The agent browser (`agent-browser`): a Chromium in the PRoot on the VNC desktop, with its own profile and DevTools on 127.0.0.1:9223, driven by Playwright MCP. `eval-injection.sh` checks that planted page instructions are not followed. |
 | `scripts/` | `register-cliphist-mcp.sh`, the CI checks (`check-skills.py`, `check-shell.sh`) and `build-release.sh`. |
 | `router/` | The Claude Panel router, which turns a spoken or typed coding request into a Claude Code job in one of the repos in `repos.json`. |
@@ -81,6 +81,25 @@ mcp/.venv/bin/python mcp/remote.py --host 100.x.y.z --allowed-hosts phone.tailne
 
 The desktop side (`claude mcp add --transport http …`) and the matching mcp-prompts server are in
 [docs/10, Remote use over Tailscale](https://github.com/sparesparrow/mcp-prompts/blob/main/docs/10-android-automation.md#remote-use-over-tailscale).
+
+## Unrooted phones
+
+Root is optional. The setting `ASSISTANT_ROOT=auto|yes|no` (environment first, then
+`~/.config/android-assistant/config.env`) says which. `auto`, the default, asks the phone whether a
+`su` binary exists (it never runs su); `phone_status` shows the result on its `root` line. A
+feature that needs root stops at once with `<feature> needs root; this phone is set to unrooted
+(ASSISTANT_ROOT=no in ~/.config/android-assistant/config.env)`.
+
+| Needs root | Without root |
+|---|---|
+| `phone/tasker/tasker-edit.py` (read, edit and push Tasker's config) | build a project with `build-*.py` and import it by hand: `adb push`, then open the file in Tasker's importer |
+| `phone/tasker/tasker-import.sh`, `import-claude-listen.sh` (they wait on Tasker's saved config) | same, tap YES yourself |
+| `phone/root/setup-boot.sh` (boot-time mic server and sshd) | `phone-services ensure` keeps the mic server up as a plain adb child |
+| the Tasker digest in `notebook_export.py` (skipped, the skills still export) | |
+
+The screen tools, `open`, `act`, notifications, the advisors, the voice pipeline and the event bus
+need no root. Without root, adb is the transport: on Android 11+ use wireless debugging
+(`adb pair HOST:PORT`, then `adb connect HOST:PORT`) and set `DROID_SERIAL` to that address.
 
 ## Tests and CI
 

@@ -153,3 +153,12 @@ def test_run_agent_runs_claude_in_agent_cwd(tmp_path):
     p = subprocess.run([str(ROOT / "agents" / "run-agent.sh"), "deepseek"], input="q",
                        capture_output=True, text=True, env=e, timeout=30)
     assert p.stdout.strip() == str(work)
+
+
+GUARD = ('If ask_ai (or ask_gemini) is not in your tools, reply "no phone tools" and stop; '
+         'never answer from your own knowledge.')
+
+
+@pytest.mark.parametrize("name", ADVISORS)
+def test_advisors_stop_without_phone_tools(name):
+    assert GUARD in (ROOT / "agents" / f"{name}.md").read_text()

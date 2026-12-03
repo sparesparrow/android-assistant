@@ -30,6 +30,7 @@ import turnlock  # noqa: E402
 def srv(tmp_path, monkeypatch):
     monkeypatch.setenv("ASSISTANT_STATE", str(tmp_path))
     monkeypatch.setenv("VA_LOCK_FILE", str(tmp_path / "turn.lock"))
+    monkeypatch.setenv("VOICE_TTS", "elevenlabs")  # these tests pin the ElevenLabs path; android is the default (test_say.py)
     import server
     server = importlib.reload(server)
     calls, script = [], {}
@@ -371,7 +372,8 @@ def test_speaker_plays_first_sentence_then_rest(tmp_path):
     assert sp.last_mp3.endswith("-b.mp3")
 
 
-def test_speaker_synthesizes_rest_while_first_sentence_plays(tmp_path):
+def test_speaker_synthesizes_rest_while_first_sentence_plays(tmp_path, monkeypatch):
+    monkeypatch.setenv("VOICE_TTS", "elevenlabs")  # overlap is the ElevenLabs path; android speaks one at a time
     import threading
     order, gate = [], threading.Event()
 

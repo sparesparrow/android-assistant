@@ -312,3 +312,65 @@ def test_announce_notifies_then_speaks_under_the_lock(rtrig, monkeypatch):
     monkeypatch.setattr(rtrig, "run_turn", lambda args, lock_timeout=None: said.append(("say", args[-1], lock_timeout)) or (None, None))
     rtrig.announce({"state": "pr", "repo": "mia", "title": "T", "url": "u", "note": ""})
     assert said == [("notify", "Claude: draft PR ready (mia)"), ("say", "Draft PR ready in mia: T", 120)]
+
+
+# --- POST /event: Tasker's publisher onto the event bus (mcp-prompts#140) ----------------------
+def _capture_publish(m, monkeypatch, rc=0):
+    sent = []
+    def fake_run(argv, **kw):
+        sent.append(argv)
+        import subprocess
+        return subprocess.CompletedProcess(argv, rc, "", "" if rc == 0 else "connection refused")
+    monkeypatch.setattr(m, "_run_publish", fake_run)
+    return sent
+
+
+def test_event_publishes_on_the_bus(trig, monkeypatch):
+    sent = _capture_publish(trig, monkeypatch)
+    code, body = call(trig, "POST", "/event", {"kind": "notification", "pkg": "com.google.android.apps.bard",
+                                               "title": "Deep Research", "text": "Your report is ready",
+                                               "id": "k1"})
+    assert (code, body) == (200, "published phone/events/notification")
+    argv = sent[0]
+    assert argv[:2] == ["mosquitto_pub", "-h"] and argv[argv.index("-t") + 1] == "phone/events/notification"
+    ev = json.loads(argv[argv.index("-m") + 1])
+    assert ev["source_pkg"] == "com.google.android.apps.bard" and ev["text"] == "Your report is ready"
+    assert ev["id"] == "k1" and isinstance(ev["when"], int)
+
+
+def test_event_needs_the_token(trig, monkeypatch):
+    sent = _capture_publish(trig, monkeypatch)
+    assert call(trig, "POST", "/event", {"kind": "notification"}, token="nope")[0] == 403
+    assert sent == []
+
+
+@pytest.mark.parametrize("body,why", [
+    ({"kind": "Bad Kind!"}, "kind"),
+    ({}, "kind"),
+    ({"kind": "notification", "title": ["x"]}, "string"),
+])
+def test_event_rejects_bad_input(trig, monkeypatch, body, why):
+    sent = _capture_publish(trig, monkeypatch)
+    code, text = call(trig, "POST", "/event", body)
+    assert code == 400 and why in text and sent == []
+
+
+def test_event_tasker_unset_variables_are_dropped(trig, monkeypatch):
+    """Tasker sends an unset variable as its own name (%evtprm3): that is no text."""
+    sent = _capture_publish(trig, monkeypatch)
+    call(trig, "POST", "/event", {"kind": "notification", "title": "Done", "text": "%evtprm3", "pkg": "%an_package"})
+    ev = json.loads(sent[0][sent[0].index("-m") + 1])
+    assert "text" not in ev and "source_pkg" not in ev and ev["title"] == "Done"
+
+
+def test_event_broker_down_is_502(trig, monkeypatch):
+    _capture_publish(trig, monkeypatch, rc=1)
+    code, text = call(trig, "POST", "/event", {"kind": "notification", "title": "x"})
+    assert code == 502 and "connection refused" in text
+
+
+def test_event_keeps_utf8_and_blanks_unset(trig, monkeypatch):
+    sent = _capture_publish(trig, monkeypatch)
+    call(trig, "POST", "/event", {"kind": "notification", "title": "Příliš žluťoučký", "text": "%evtprm3"})
+    ev = json.loads(sent[0][sent[0].index("-m") + 1])
+    assert ev["title"] == "Příliš žluťoučký" and ev.get("text", "") == ""
