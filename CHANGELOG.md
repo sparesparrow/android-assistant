@@ -26,6 +26,7 @@ tarball, the two skill bundles and `SHA256SUMS`.
   prompt stays the same between turns and the prompt cache holds.
 
 - Rooted or unrooted is a user setting, `ASSISTANT_ROOT=auto|yes|no` (`mcp/mode.py`, `phone/mode.sh`); root-only entry points refuse at once on an unrooted phone, and `phone_status` shows the mode.
+- Text-to-speech defaults to Android's own engine (`VOICE_TTS=android`, free, through the Tasker task Claude Say); `VOICE_TTS=elevenlabs` keeps ElevenLabs first. `speak` says how to import the task when it is missing, and never falls back to ElevenLabs silently.
 - `wait_event` and `event-pub.py` use the bus port (`BUS_HOST`/`BUS_PORT`), not the MIA broker.
 
 ### Fixed

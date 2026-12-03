@@ -47,6 +47,7 @@ CONFIRM_FILE = STATE / "pending-confirmations.json"
 CONFIRM_TTL = 300  # seconds
 VOICE_DIR = Path(os.environ.get("VOICE_DIR", Path(__file__).resolve().parent.parent / "voice"))
 ELEVEN = str(VOICE_DIR / "eleven.py")
+ANDROID_SAY = str(VOICE_DIR / "android-say.sh")
 
 
 def _audio_env(path: Path = VOICE_DIR / "audio.env") -> dict[str, str]:
@@ -463,16 +464,31 @@ def wait_event(kind: str, match: str = "", timeout_s: int = 600) -> str:
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
 def speak(text: str) -> str:
-    """Say `text` out loud on the phone speaker (ElevenLabs voice). Text longer than 1000
-    characters is cut. Returns a short status; "busy" while a voice turn is running."""
+    """Say `text` out loud on the phone speaker. VOICE_TTS=android (default, free) uses Android's
+    own text-to-speech through the Tasker task "Claude Say"; VOICE_TTS=elevenlabs uses ElevenLabs.
+    Text longer than 1000 characters is cut. Returns a short status; "busy" while a voice turn is
+    running."""
     text = " ".join(text.split())
     if not text:
         return "nothing to say"
+    backend = os.environ.get("VOICE_TTS", "android").strip().lower() or "android"
+    if backend not in ("android", "elevenlabs"):
+        return f"VOICE_TTS must be android or elevenlabs, not {backend!r}"
     cut = len(text) > SPEAK_MAX
     text = text[:SPEAK_MAX]
+    note = f" (cut to {SPEAK_MAX})" if cut else ""
     with turn_lock(1) as got:  # 1 s grace: the panel's GET /status probes the lock briefly
         if not got:
             return "busy"
+        if backend == "android":
+            rc, _, err = _run_split([ANDROID_SAY, "--wait"], timeout=30 + len(text) // 5, inp=text)
+            if rc == 3:  # android-say.sh: Tasker never started speaking
+                return ("Android TTS did not start: import Claude Say: phone/tasker/build-claude-say.py "
+                        "(then tasker-edit.py pull, edit --add-tasks, push), and turn on Tasker > Preferences > "
+                        "Misc > Allow External Access. Set VOICE_TTS=elevenlabs to use ElevenLabs instead.")
+            if rc != 0:
+                return "tts failed: " + _err_line(err, f"rc={rc}")
+            return f"spoke {len(text)} characters (Android TTS)" + note
         with tempfile.TemporaryDirectory(prefix="speak-") as d:
             mp3 = os.path.join(d, "speak.mp3")
             rc, _, err = _run_split([ELEVEN, "tts", mp3], timeout=60, inp=text)
@@ -481,7 +497,7 @@ def speak(text: str) -> str:
             rc, _, err = _run_split(["play", "-q", mp3], timeout=180)
             if rc != 0:
                 return "playback failed: " + _err_line(err, f"rc={rc}")
-    return f"spoke {len(text)} characters" + (f" (cut to {SPEAK_MAX})" if cut else "")
+    return f"spoke {len(text)} characters" + note
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=True))
