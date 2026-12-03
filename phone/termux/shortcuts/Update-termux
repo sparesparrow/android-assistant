@@ -1,0 +1,4 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Termux:Widget shortcut: upgrade Termux packages.
+pkg update -y && pkg upgrade -y
+printf '\n[Enter to close] '; read -r _

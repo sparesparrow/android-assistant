@@ -1,0 +1,9 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Termux:Boot: runs after the phone boots (open Termux:Boot once to enable it).
+# Keeps the CPU awake for the background services, brings up the loopback sshd that Claude Code in the
+# PRoot uses to reach native Termux (see bashrc.snippet), and starts the phone-services watcher.
+termux-wake-lock
+pgrep -x sshd >/dev/null 2>&1 ||
+  sshd -p 8022 -o ListenAddress=127.0.0.1 -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no
+# watch holds a lock, so a second copy exits at once
+setsid "$HOME/bin/debian" -- /root/phone/phone-services watch >/dev/null 2>&1 &

@@ -1,0 +1,3 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Termux:Widget shortcut: a login shell in the Debian PRoot.
+exec "$HOME/bin/debian"
