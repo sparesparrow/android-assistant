@@ -1,0 +1,3 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Termux:Widget background shortcut (no terminal): start whatever phone-services has down.
+exec "$HOME/bin/debian" -- /root/phone/phone-services ensure

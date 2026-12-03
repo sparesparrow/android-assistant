@@ -1,0 +1,4 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Termux:Widget shortcut: phone-services status (adb, mic, voice trigger, bus, native sshd).
+"$HOME/bin/debian" -- /root/phone/phone-services status
+printf '\n[Enter to close] '; read -r _

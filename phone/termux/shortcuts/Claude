@@ -1,0 +1,3 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Termux:Widget shortcut: Claude Code in the Debian PRoot (same as `cc`); a second tap continues the last chat.
+exec "$HOME/bin/cc" "$@"
