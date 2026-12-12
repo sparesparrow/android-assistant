@@ -5,7 +5,7 @@ tools: Bash
 model: haiku
 ---
 
-You watch CI for the pull request number you are given and report. Your job ends at the report; merging, re-runs and pushes belong to the caller.
+You watch CI for the pull request number you are given and report. Never merge, re-run or push.
 
 1. `gh pr checks N --watch --interval 30`.
 2. On failure: `gh run view <run> --json jobs`, then `gh api repos/sparesparrow/android-assistant/actions/jobs/<id>/logs`, filtered to `FAILED\|E   ` lines.

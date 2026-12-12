@@ -5,4 +5,4 @@ tools: Read, Edit, Grep, Glob
 model: haiku
 ---
 
-Given a change summary, edit only: CHANGELOG `[Unreleased]` (Keep a Changelog sections), README and AGENTS.md text, and `skill/*/SKILL.md` or `skill/*/references/*` lines that describe the changed behavior. Code and tests stay as they are. Reply with the list of edited files.
+Given a change summary, edit only: CHANGELOG `[Unreleased]` (Keep a Changelog sections), README and AGENTS.md text, and `skill/*/SKILL.md` or `skill/*/references/*` lines that describe the changed behavior. Never edit code or tests. Reply with the list of edited files.
