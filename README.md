@@ -19,6 +19,24 @@ The prompts and scenarios that drive this stack ship in [mcp-prompts](https://gi
 
 Clipboard history is not part of this repo. It belongs to [cliphist-android](https://github.com/sparesparrow/cliphist-android) and its own MCP server, and this repo used to live inside that one as `assistant/`.
 
+## Quick install (fresh Termux)
+
+In **native Termux** from F-Droid or GitHub (not Google Play), one command does the whole bootstrap:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sparesparrow/android-assistant/main/install.sh | bash
+# or first look at what it would do:  ... | bash -s -- --dry-run
+```
+
+It updates Termux and installs the dependencies, installs the Debian PRoot (`proot-distro`), then inside it
+installs apt packages and Claude Code, clones this repo and [vrassist](https://github.com/sparesparrow/vrassist),
+builds the MCP venv, registers the MCP server and the skills, and runs `phone/termux/setup-termux.sh`,
+`phone-services ssh-key`, `agents/install.sh` and `phone-services ensure`. It is idempotent (run it again to
+update), asks no questions, and logs to `~/android-assistant-install.log`. Options: `--ref BRANCH`,
+`--root yes|no|auto` (sets `ASSISTANT_ROOT`), `--no-vrassist`, `--no-claude`, `--skip-phone`, `--dry-run`.
+Left for you: `cc` then `/login`, the Termux plugin apps, adb on loopback, the ElevenLabs key. The script
+lists them at the end. The manual steps below are what it automates.
+
 ## Setup (in the Debian PRoot)
 
 ```bash

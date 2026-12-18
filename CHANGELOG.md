@@ -8,6 +8,13 @@ tarball, the two skill bundles and `SHA256SUMS`.
 
 ## [Unreleased]
 
+### Added
+- `install.sh`: one-shot installer for a fresh Termux. Updates Termux, installs dependencies and
+  `proot-distro` Debian, then in the PRoot installs apt packages and Claude Code, clones
+  android-assistant and vrassist, builds the MCP venv, registers the MCP server and skills, and runs
+  `setup-termux.sh`, `phone-services ssh-key`, `agents/install.sh` and `phone-services ensure`.
+  Idempotent, no prompts, `--dry-run`, `--root yes|no|auto`, `--ref`.
+
 ## [0.3.0] - 2026-12-03
 
 The phone event bus and what grew around it: Android's own TTS by default, a rooted/unrooted setting,
