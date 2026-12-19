@@ -9,9 +9,9 @@ Work top to bottom. Each item is one change, with the check that closes it.
 | # | Who | Task | Done when |
 |---|---|---|---|
 | 1.1 | owner | Pair over Wireless debugging (`adb pair`), connect, then `adb tcpip 5555`. Repeat after each reboot. | `phone-services status` shows `adb : OK`; `phone-services ensure` brings up mic, voice trigger and bus |
-| 1.2 | agent | `phone-services` honours `DROID_SERIAL` (changed 2026-12-19). Left: `mcp/notebook_export.py` still fixes `127.0.0.1:5555`. | It reads `DROID_SERIAL`, with a test |
-| 1.3 | agent | `skill/android-control/SKILL.md` leads with the Magisk boot script and names `~/droid/setup-root.sh`, which is not on the phone. Lead with the unrooted steps. | `python3 scripts/check-skills.py` passes; no reference to the missing script |
-| 1.4 | agent | Document the after-reboot routine (1.1) in `phone/README.md`, including that port 5555 is then reachable from the Wi-Fi network by authorised keys. | The steps work from a fresh reboot |
+| 1.2 | agent | Done 2026-12-19: `phone-services` and `mcp/notebook_export.py` honour `DROID_SERIAL`. | Tests in `mcp/` |
+| 1.3 | agent | Done 2026-12-19: `skill/android-control/SKILL.md` leads with the unrooted steps. | `python3 scripts/check-skills.py` passes |
+| 1.4 | agent | Written 2026-12-19: `phone/README.md`, "adb after a reboot". Not yet tried on the phone. | The steps work from a fresh reboot |
 
 ## 2. Check what should already work without root
 

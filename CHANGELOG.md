@@ -11,6 +11,11 @@ tarball, the two skill bundles and `SHA256SUMS`.
 ### Fixed
 - `phone-services` honours `DROID_SERIAL`: it probes and connects to that address instead of always
   `127.0.0.1:5555`, so an unrooted phone on Wireless debugging is no longer reported as down.
+- The Tasker export in `notebook_export.py` honours `DROID_SERIAL` too.
+
+### Changed
+- The `android-control` skill and `phone/README.md` describe the unrooted adb steps first, and no
+  longer name a setup script that is not part of this repository.
 
 ### Added
 - `install.sh`: one-shot installer for a fresh Termux. Updates Termux, installs dependencies and

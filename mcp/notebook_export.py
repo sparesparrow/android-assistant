@@ -27,7 +27,6 @@ SKILLS = {
     "android-assistant": Path("/root/android-assistant/skill/android-assistant"),
 }
 TASKER_BACKUP = "/data/data/net.dinglisch.android.taskerm/files/autobackup.xml"
-SERIAL = "127.0.0.1:5555"
 VOICE_TOKEN_FILE = Path("/root/voice-assistant/state/http-token")
 CHUNK = 70_000          # characters per source
 
@@ -117,7 +116,7 @@ def skill_source(name: str, root: Path) -> str:
 # ------------------------------------------------------------------ tasker
 def read_tasker() -> ET.Element:
     mode.require_root("Exporting the Tasker config")
-    p = subprocess.run(["adb", "-s", SERIAL, "shell", f"su -c 'cat {TASKER_BACKUP}'"],
+    p = subprocess.run(["adb", "-s", mode._serial(), "shell", f"su -c 'cat {TASKER_BACKUP}'"],
                        capture_output=True, timeout=60)
     raw = p.stdout.decode("utf-8", errors="replace")
     if not raw.startswith("<TaskerData"):
