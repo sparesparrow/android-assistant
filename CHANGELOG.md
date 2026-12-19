@@ -8,6 +8,10 @@ tarball, the two skill bundles and `SHA256SUMS`.
 
 ## [Unreleased]
 
+### Fixed
+- `phone-services` honours `DROID_SERIAL`: it probes and connects to that address instead of always
+  `127.0.0.1:5555`, so an unrooted phone on Wireless debugging is no longer reported as down.
+
 ### Added
 - `install.sh`: one-shot installer for a fresh Termux. Updates Termux, installs dependencies and
   `proot-distro` Debian, then in the PRoot installs apt packages and Claude Code, clones
