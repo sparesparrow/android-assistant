@@ -10,6 +10,7 @@
 #   phone-services test-mic [secs]   record from the mic and print levels
 #   phone-services native <cmd...>   run a command in NATIVE Termux (outside PRoot) over ssh
 #   phone-services ssh-key           create the PRoot key and authorize it in Termux
+#   DROID_SERIAL=HOST:PORT           the adb link to use (default 127.0.0.1:5555; unrooted: wireless debugging)
 #   (ensure also starts the agent sshd on 127.0.0.1:8023 once assistant/agents/install.sh ran:
 #    Tasker -> Termux -> ssh into this PRoot -> run-agent.sh, and the app-eval watcher once
 #    state/app-eval/watch.enabled exists: it re-runs the app-agent eval after an app update)
@@ -21,7 +22,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 P=${PHONE_DIR:-/root/phone}   # overridable for tests (test_phone_services.py)
 T=/data/data/com.termux/files
 TH=$T/home
-SERIAL=127.0.0.1:5555
+SERIAL=${DROID_SERIAL:-127.0.0.1:5555}
 A="adb -s $SERIAL"
 KEY=${PHONE_SSH_KEY:-/root/.ssh/termux_ed25519}
 DEV=/data/local/tmp/pa
@@ -30,11 +31,19 @@ SU_OK=0   # set to 1 only by pa-restart / pa-stop at a terminal; a preset (reado
 mkdir -p "$P/logs"
 export PULSE_SERVER=127.0.0.1 PULSE_COOKIE=$P/pa/cookie
 
-port_open() { timeout 2 bash -c "echo > /dev/tcp/127.0.0.1/$1" 2>/dev/null; }
+port_open() { timeout 2 bash -c "echo > /dev/tcp/${2:-127.0.0.1}/$1" 2>/dev/null; }
+# A serial without a port (USB, emulator) has nothing to probe or `adb connect` to.
+serial_port_open() { case "$SERIAL" in *:*) port_open "${SERIAL##*:}" "${SERIAL%:*}" ;; *) return 1 ;; esac; }
+adb_down_why() {
+  case "$SERIAL" in
+    *:*) echo "port ${SERIAL##*:} $(serial_port_open && echo open || echo closed)" ;;
+    *) echo "$SERIAL not connected" ;;
+  esac
+}
 adb_up()    { timeout 8 $A shell true >/dev/null 2>&1; }
 adb_connect() {
   adb_up && return 0
-  port_open 5555 || return 1
+  serial_port_open || return 1
   adb connect "$SERIAL" >/dev/null 2>&1; sleep 1; adb_up
 }
 pa_up() {
@@ -171,7 +180,7 @@ case "${1:-status}" in
     exec 8>"$P/logs/.watch.lock"; flock -n 8 || exit 0
     while :; do "$0" ensure; sleep "${2:-60}"; done ;;
   status)
-    adb_up && echo "adb      : OK ($SERIAL)" || echo "adb      : DOWN (port 5555 $(port_open 5555 && echo open || echo closed))"
+    adb_up && echo "adb      : OK ($SERIAL)" || echo "adb      : DOWN ($(adb_down_why))"
     pa_up && echo "mic      : OK (pulse 127.0.0.1:4713, OpenSL_ES_source)" || echo "mic      : DOWN"
     va_up && echo "va-http  : OK (127.0.0.1:8780, token in $VA/state/http-token)" || echo "va-http  : DOWN"
     bus_up && echo "bus      : OK (127.0.0.1:1884)" || echo "bus      : DOWN"
@@ -198,5 +207,5 @@ case "${1:-status}" in
     AK=$TH/.ssh/authorized_keys
     grep -qF "$(cut -d' ' -f2 "$KEY.pub")" "$AK" 2>/dev/null || { cat "$KEY.pub" >> "$AK"; chmod 600 "$AK"; }
     echo "key authorized in $AK" ;;
-  *) sed -n '2,12p' "$0"; exit 2 ;;
+  *) sed -n '2,13p' "$0"; exit 2 ;;
 esac

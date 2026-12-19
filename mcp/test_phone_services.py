@@ -122,6 +122,31 @@ def test_status_does_not_adb_connect(ps):
     assert not [c for c in ps.calls() if c.startswith("adb connect")]
 
 
+def test_status_uses_droid_serial(ps):
+    out = ps("status", adb_up=True, STUB_PORTS="", DROID_SERIAL="192.168.1.20:37139").stdout.splitlines()
+    assert out[0] == "adb      : OK (192.168.1.20:37139)"
+    assert "adb -s 192.168.1.20:37139 shell true" in ps.calls()
+
+
+def test_ensure_connects_to_droid_serial_after_probing_its_port(ps):
+    ps("ensure", STUB_PORTS="37139 4713", STUB_PA_UP="1", STUB_VA_UP="1", STUB_CONNECT_WORKS="1",
+       DROID_SERIAL="192.168.1.20:37139")
+    assert [c for c in ps.calls() if c.startswith("adb connect")] == ["adb connect 192.168.1.20:37139"]
+    assert any(c.endswith("/dev/tcp/192.168.1.20/37139") for c in ps.calls())
+
+
+def test_status_names_the_droid_serial_port_when_down(ps):
+    out = ps("status", STUB_PORTS="5555", DROID_SERIAL="127.0.0.1:37139").stdout.splitlines()
+    assert out[0] == "adb      : DOWN (port 37139 closed)"
+
+
+def test_serial_without_a_port_is_not_probed_or_connected(ps):
+    out = ps("status", STUB_PORTS="", DROID_SERIAL="R58M123ABC").stdout.splitlines()
+    assert out[0] == "adb      : DOWN (R58M123ABC not connected)"
+    ps("ensure", STUB_PORTS="5555", DROID_SERIAL="R58M123ABC")
+    assert not [c for c in ps.calls() if c.startswith("adb connect")]
+
+
 def test_ensure_skips_adb_connect_when_link_is_up(ps):
     ps("ensure", adb_up=True, STUB_PORTS="4713", STUB_PA_UP="1", STUB_VA_UP="1")
     assert not [c for c in ps.calls() if c.startswith("adb connect")]

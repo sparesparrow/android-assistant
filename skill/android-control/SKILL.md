@@ -1,6 +1,6 @@
 ---
 name: android-control
-description: Low-level control of the Android phone this Claude Code runs on (Termux/PRoot, rooted with Magisk) through the droid CLI over adb - uiautomator dumps, tap/type/swipe/keys, screenshots, intents, am/pm/dumpsys, and setting up or debugging the adb link. Use in interactive sessions when the android-assistant MCP tools do not cover a step, when they are unavailable or failing, to inspect a screen in detail, or to recalibrate an app driver. For ordinary phone tasks prefer the android-assistant skill and its tools.
+description: Low-level control of the Android phone this Claude Code runs on (Termux/PRoot, rooted or not) through the droid CLI over adb - uiautomator dumps, tap/type/swipe/keys, screenshots, intents, am/pm/dumpsys, and setting up or debugging the adb link. Use in interactive sessions when the android-assistant MCP tools do not cover a step, when they are unavailable or failing, to inspect a screen in detail, or to recalibrate an app driver. For ordinary phone tasks prefer the android-assistant skill and its tools.
 ---
 
 # Android control
@@ -9,8 +9,10 @@ Claude Code here runs in Debian PRoot inside Termux on the phone itself. Every a
 `~/.claude/skills/android-control/scripts/droid` (alias it as `D=~/.claude/skills/android-control/scripts/droid`).
 
 ## Backends (the script picks the first that works)
-1. **adb → 127.0.0.1:5555** (preferred). A Magisk boot script keeps adbd on loopback and trusts this PRoot's adb key.
-   One-time setup, in *native* Termux: `su -c sh ~/droid/setup-root.sh`. Without root: pair via Wireless debugging (`adb pair`), then `DROID_SERIAL=<ip:port>`.
+1. **adb → 127.0.0.1:5555** (preferred; `DROID_SERIAL` overrides the address).
+   Without root: turn on Wireless debugging, `adb pair 127.0.0.1:<pairing port>` once, then after each reboot
+   `adb connect 127.0.0.1:<port>` and `adb -s 127.0.0.1:<port> tcpip 5555` (phone/README.md).
+   With root: a Magisk boot script (`/data/adb/service.d/99-droid-adb.sh`, where installed) does this at boot.
 2. **root** – Termux `su`; works only when Claude Code runs in native Termux (PRoot hides Magisk's su).
 3. **rish** – Shizuku shell at `~/bin/rish` in Termux home.
 Intents (`droid open <url>`) need no backend: they use `termux-open-url`/`termux-am` from Termux.

@@ -90,3 +90,17 @@ def test_credentials_in_urls_and_key_value_pairs(text, secret, kept):
 ])
 def test_ordinary_text_is_left_alone(text):
     assert ne.Redactor([])(text) == text
+
+
+def test_tasker_export_reads_from_droid_serial(monkeypatch):
+    seen = []
+
+    def run(cmd, **kw):
+        seen.append(cmd)
+        return ne.subprocess.CompletedProcess(cmd, 0, stdout=XML.encode(), stderr=b"")
+
+    monkeypatch.setenv("DROID_SERIAL", "192.168.1.20:37139")
+    monkeypatch.setattr(ne.mode, "require_root", lambda feature: None)
+    monkeypatch.setattr(ne.subprocess, "run", run)
+    ne.read_tasker()
+    assert seen[0][:3] == ["adb", "-s", "192.168.1.20:37139"]
