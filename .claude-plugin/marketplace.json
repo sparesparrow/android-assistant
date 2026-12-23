@@ -1,0 +1,12 @@
+{
+  "name": "android-assistant",
+  "owner": { "name": "sparesparrow" },
+  "metadata": { "description": "Claude Code plugins for the android-assistant stack" },
+  "plugins": [
+    {
+      "name": "pico-headset",
+      "source": "./plugins/pico-headset",
+      "description": "Pico VR headset: skill and MCP server (needs the repo at /root/android-assistant)"
+    }
+  ]
+}

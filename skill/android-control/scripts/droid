@@ -6,12 +6,17 @@ Backends, tried in order (override with DROID_BACKEND=adb|root|rish):
   root  Termux su (works only when Claude Code runs in native Termux, not PRoot)
   rish  Shizuku shell (~/bin/rish in Termux home)
 Intent-only actions (open URL/app) use termux-am / termux-open-url and need no backend.
+
+DROID_REMOTE=1: $DROID_SERIAL is another device (a VR headset), not the phone this runs on. Then only
+adb is used, URLs open on that device, and input goes to the window of the last `ui` read: a headset
+gives every app window its own display, and the wearer can change focus at any moment.
 """
 import json, os, re, shutil, subprocess, sys, time, xml.etree.ElementTree as ET
 
 TERMUX_BIN = "/data/data/com.termux/files/usr/bin"
 TERMUX_HOME = "/data/data/com.termux/files/home"
 SERIAL = os.environ.get("DROID_SERIAL", "127.0.0.1:5555")
+REMOTE = os.environ.get("DROID_REMOTE", "") in ("1", "yes", "true")
 OUT = os.environ.get("DROID_OUT", os.path.join(os.environ.get("TMPDIR", "/tmp"), "droid"))
 os.makedirs(OUT, exist_ok=True)
 
@@ -58,7 +63,7 @@ def sh_prefix():
     global _sh
     if _sh:
         return _sh
-    order = [os.environ["DROID_BACKEND"]] if os.environ.get("DROID_BACKEND") else list(PROBES)
+    order = ["adb"] if REMOTE else [os.environ["DROID_BACKEND"]] if os.environ.get("DROID_BACKEND") else list(PROBES)
     for name in order:
         f = PROBES[name]()
         if f:
@@ -74,20 +79,61 @@ def sh(cmd, binary=False, timeout=30):
     return r.stdout if binary else r.stdout.decode(errors="replace")
 
 
+def quote(s):
+    return "'" + s.replace("'", "'\\''") + "'"
+
+
+def focused_display():
+    m = re.search(r"FocusedDisplayId:\s*(\d+)", sh("dumpsys input"))
+    return m.group(1) if m else "0"
+
+
+def inp(cmd, needs_focus=False):
+    """`input <cmd>`; on a remote device, sent to the window that was read last. Text and keys only
+    reach a window that has focus, so they are refused once the wearer has moved to another one."""
+    if not REMOTE:
+        return sh(f"input {cmd}")
+    display = read_display()
+    if needs_focus and focused_display() != display:
+        sys.exit("droid: the focus moved to another window, nothing was sent; read again")
+    return sh(f"input -d {display} {cmd}")
+
+
+def read_display():
+    """The display of the last `ui` read."""
+    try:
+        with open(os.path.join(OUT, "last_display")) as f:
+            return f.read()
+    except OSError:
+        sys.exit("droid: read the screen first (`droid ui`)")
+
+
+def display_size():
+    """(width, height) of the window that was read last on a remote device."""
+    m = re.search(rf'displayId {read_display()},.*?\breal (\d+) x (\d+)', sh("dumpsys display"))
+    return (int(m.group(1)), int(m.group(2))) if m else sys.exit("droid: cannot read the display size; give x1 y1 x2 y2")
+
+
 # ---------- perception ----------
 BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 
 
 def dump_nodes():
     xml = ""
+    display = focused_display() if REMOTE else None
     for _ in range(3):
         # rm first: a failed dump must not return the previous screen
-        xml = sh("rm -f /sdcard/droid_ui.xml; uiautomator dump /sdcard/droid_ui.xml >/dev/null 2>&1; cat /sdcard/droid_ui.xml 2>/dev/null", timeout=40)
+        xml = sh("rm -f /sdcard/droid_ui.xml; uiautomator dump /sdcard/droid_ui.xml >/dev/null 2>&1; cat /sdcard/droid_ui.xml 2>/dev/null || true", timeout=40)
         if xml.lstrip().startswith("<?xml"):
             break
         time.sleep(1)
     else:
         sys.exit("droid: uiautomator dump failed (screen never idle?). Use `droid shot` instead.")
+    if REMOTE:
+        if focused_display() != display:
+            sys.exit("droid: the focus moved to another window during the read; read again")
+        with open(os.path.join(OUT, "last_display"), "w") as f:
+            f.write(display)
     nodes = []
     for n in ET.fromstring(xml).iter("node"):
         text, desc = n.get("text", ""), n.get("content-desc", "")
@@ -128,6 +174,10 @@ def find(nodes, q):
 
 
 def foreground():
+    if REMOTE:  # one line per display; the window with focus is the only one that is not null
+        out = sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'")
+        m = re.search(r"mCurrentFocus=Window\{[^}]*?([\w.]+/[\w.$]+)", out)
+        return m.group(1) if m else "no window has focus"
     out = sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -2")
     m = re.search(r"([\w.]+)/([\w.$]+)", out)
     return m.group(0) if m else out.strip()
@@ -179,13 +229,13 @@ def target(a):
 
 def cmd_tap(a):
     x, y, what = target(a)
-    sh(f"input tap {x} {y}")
+    inp(f"tap {x} {y}")
     print("tapped", what)
 
 
 def cmd_longtap(a):
     x, y, what = target(a)
-    sh(f"input swipe {x} {y} {x} {y} 800")
+    inp(f"swipe {x} {y} {x} {y} 800")
     print("long-tapped", what)
 
 
@@ -193,7 +243,9 @@ def cmd_type(a):
     text = " ".join(a)
     if all(ord(c) < 128 for c in text):
         esc = text.replace("\\", "\\\\").replace("'", "'\\''").replace(" ", "%s")
-        sh(f"input text '{esc}'")
+        inp(f"text '{esc}'", needs_focus=True)
+    elif REMOTE:
+        sys.exit("droid: cannot type non-ASCII text on a remote device (no clipboard access over adb)")
     else:  # input text cannot do non-ASCII (diacritics, emoji): go via clipboard + paste
         clip = os.path.join(TERMUX_BIN, "termux-clipboard-set")
         if os.path.exists(clip):
@@ -260,15 +312,20 @@ KEYS = {"back": 4, "home": 3, "recent": 187, "enter": 66, "del": 67, "menu": 82,
 
 
 def cmd_key(a):
-    sh(f"input keyevent {KEYS.get(a[0], a[0])}")
+    inp(f"keyevent {KEYS.get(a[0], a[0])}", needs_focus=True)
     print("key", a[0])
 
 
 def cmd_swipe(a):
     d = {"up": (540, 1600, 540, 600), "down": (540, 600, 540, 1600),
          "left": (900, 1200, 150, 1200), "right": (150, 1200, 900, 1200)}
+    if REMOTE and a[0] in d:
+        w, h = display_size()
+        cx, cy, lo, hi = w // 2, h // 2, 3, 7
+        d = {"up": (cx, h * hi // 10, cx, h * lo // 10), "down": (cx, h * lo // 10, cx, h * hi // 10),
+             "left": (w * hi // 10, cy, w * lo // 10, cy), "right": (w * lo // 10, cy, w * hi // 10, cy)}
     x1, y1, x2, y2 = d[a[0]] if a[0] in d else map(int, a[:4])
-    sh(f"input swipe {x1} {y1} {x2} {y2} 300")
+    inp(f"swipe {x1} {y1} {x2} {y2} 300")
     print("swiped", a[0] if a[0] in d else a[:4])
 
 
@@ -281,6 +338,9 @@ def cmd_shot(_):
 
 def cmd_open(a):
     t = a[0]
+    if REMOTE and ":" in t:
+        print("opened", t, sh(f"am start -a android.intent.action.VIEW -d {quote(t)}").strip())
+        return
     if "://" in t:
         r = run([os.path.join(TERMUX_BIN, "termux-open-url"), t])
     else:

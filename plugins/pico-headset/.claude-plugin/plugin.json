@@ -1,0 +1,13 @@
+{
+  "name": "pico-headset",
+  "version": "0.1.0",
+  "description": "Read and drive a Pico VR headset from Claude Code on an unrooted Android phone, over adb",
+  "author": { "name": "sparesparrow" },
+  "repository": "https://github.com/sparesparrow/android-assistant",
+  "mcpServers": {
+    "android-assistant-pico": {
+      "command": "/root/android-assistant/mcp/.venv/bin/python",
+      "args": ["/root/android-assistant/mcp/headset.py"]
+    }
+  }
+}

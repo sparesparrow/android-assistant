@@ -126,6 +126,7 @@ phase_base() {
     mkdir -p "$HOME/.claude/skills"
     ln -sfn "$AA/skill/android-assistant" "$HOME/.claude/skills/android-assistant"
     ln -sfn "$AA/skill/android-control"   "$HOME/.claude/skills/android-control"
+    ln -sfn "$AA/skill/pico-headset"      "$HOME/.claude/skills/pico-headset"
   fi
   ln -sfn "$AA/phone" /root/phone
   ln -sfn "$AA/voice" /root/voice-assistant
