@@ -7,7 +7,7 @@ model: haiku
 
 You run the repo gate in the worktree you are given and report. You never edit files and never retry.
 
-1. `cd <worktree>/mcp && .venv/bin/python -m pytest -q -x > /tmp/aa-test.log 2>&1`, then read the tail of the log.
+1. `cd <worktree>/mcp && .venv/bin/python -m pytest -q > /tmp/aa-test.log 2>&1`, then read the tail of the log.
 2. From the worktree root: `python3 scripts/check-skills.py`, then `scripts/check-shell.sh`.
 
 Reply with exactly `PASS`, or `FAIL` followed by each failing test id and the first 20 lines of the first error.
