@@ -1,8 +1,9 @@
-"""Offline tests for the headset: mcp/headset.py, phone/headset/headset-link and the WebUSB page."""
+"""Offline tests for the headset: mcp/headset.py, phone/headset/headset-link, headset-open and the WebUSB page."""
 import importlib.machinery
 import importlib.util
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -79,6 +80,42 @@ def test_link_waits_for_adbd_to_restart_after_the_usb_step(link, monkeypatch):
     monkeypatch.setattr(link.time, "sleep", lambda s: None)
     monkeypatch.setattr(link, "find", lambda: next(tries))
     assert link.find_after_restart() is True
+
+
+@pytest.fixture
+def opener(monkeypatch, tmp_path):
+    loader = importlib.machinery.SourceFileLoader("headset_open", str(HEADSET / "headset-open"))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("headset_open", loader))
+    loader.exec_module(mod)
+    (tmp_path / "headset-serial").write_text("10.0.0.9:5555\n")
+    monkeypatch.setattr(mod, "SAVED", tmp_path / "headset-serial")
+    mod.calls, mod.replies = [], {}
+    monkeypatch.setattr(mod, "run", lambda cmd, timeout: mod.calls.append(cmd) or mod.replies.get(
+        Path(cmd[0]).name, (0, "")))
+    return mod
+
+
+def test_open_relinks_and_quotes_the_url_for_the_headset_shell(opener):
+    url = "https://claude.ai/code/artifact/x?a=1&b=$(reboot);'"
+    assert opener.main([url]) is None
+    assert Path(opener.calls[0][0]).name == "headset-link"
+    assert opener.calls[1][:4] == ["adb", "-s", "10.0.0.9:5555", "shell"]
+    assert shlex.split(opener.calls[1][4])[-2:] == ["-d", url]
+
+
+@pytest.mark.parametrize("args", [[], ["file:///sdcard/x"], ["intent:#Intent;end"], ["https://a b"],
+                                  ["https://a\nreboot"], ["https://a", "https://b"]])
+def test_open_refuses_anything_but_one_web_url(opener, args):
+    assert opener.main(args).startswith("usage:")
+    assert opener.calls == []
+
+
+def test_open_reports_a_dead_link_and_an_am_error(opener):
+    opener.replies["headset-link"] = (1, "headset-link: no headset")
+    assert opener.main(["https://a"]) == "headset-link: no headset"
+    assert len(opener.calls) == 1
+    opener.replies.update({"headset-link": (0, ""), "adb": (0, "Error: Activity not started")})
+    assert "did not open" in opener.main(["https://a"])
 
 
 @pytest.mark.skipif(not (shutil.which("node") and shutil.which("openssl")), reason="needs node and openssl")
