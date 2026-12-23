@@ -132,7 +132,8 @@ claude mcp add -s user android-assistant-pico -- /root/android-assistant/mcp/.ve
 2. `phone/headset/headset-link` finds it on port 5555 and saves its address in `phone/state/headset-serial`.
 3. If the port is closed (first use, and expect it after a headset reboot): connect the cable and run
    `phone/headset/headset-link --usb`. It opens a local WebUSB page in Chrome that runs `adb tcpip 5555` over
-   the cable; no root, computer or extra app is needed. The phone must be the USB host (Settings > Connected
+   the cable; no root, computer or extra app is needed. It takes one button and the device picker, and no tap
+   at all for a headset Chrome already allowed. The phone must be the USB host (Settings > Connected
    devices > USB > controlled by This device).
 
 The skill `pico-headset` covers its use: `ln -sfn /root/android-assistant/skill/pico-headset ~/.claude/skills/pico-headset`.

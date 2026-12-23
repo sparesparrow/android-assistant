@@ -9,6 +9,8 @@ tarball, the two skill bundles and `SHA256SUMS`.
 ## [Unreleased]
 
 ### Fixed
+- `headset-link --usb`: the page does both steps with one button, and starts by itself for a headset
+  Chrome already allowed.
 - `phone-services` honours `DROID_SERIAL`: it probes and connects to that address instead of always
   `127.0.0.1:5555`, so an unrooted phone on Wireless debugging is no longer reported as down.
 - The Tasker export in `notebook_export.py` honours `DROID_SERIAL` too.
