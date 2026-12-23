@@ -98,6 +98,13 @@ def test_webusb_page_against_a_simulated_adbd(tmp_path):
         srv.wait(10)
 
 
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_webusb_page_releases_the_headset():
+    p = subprocess.run(["node", str(HEADSET / "test-page.mjs")], capture_output=True, text=True, timeout=40)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert p.stdout.count("PASS") == 3
+
+
 def test_skill_and_plugin_match_the_server(tmp_path):
     tools = serve_info(tmp_path)[0]
     skill = (ROOT / "skill/pico-headset/SKILL.md").read_text()

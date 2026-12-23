@@ -11,17 +11,22 @@ const $=i=>document.getElementById(i),q=location.search;
 const post=(p,b)=>fetch(p+q,{method:'POST',body:b}).then(r=>{if(!r.ok)throw new Error(p+' '+r.status);return r});
 const log=s=>{$('l').textContent+=s+'\n';post('/log',s).catch(()=>{})};
 const api={sign:async t=>new Uint8Array(await(await post('/sign',t)).arrayBuffer()),pubkey:async()=>new Uint8Array(await(await post('/pubkey')).arrayBuffer())};
-let busy=false;
-const run=f=>async()=>{if(busy)return;busy=true;try{await f()}catch(e){log('ERROR '+e.name+': '+e.message)}busy=false};
+let busy=false,done=false;
+const run=f=>async()=>{if(busy){log('Still busy with the headset. Reload the page to start over.');return}busy=true;try{await f()}catch(e){log('ERROR '+e.name+': '+e.message)}busy=false};
 if(!navigator.usb)log('ERROR: no WebUSB here, open this page in Chrome.');else log('Page ready.');
 const isAdb=d=>d.configurations.some(c=>c.interfaces.some(i=>i.alternates.some(a=>
   a.interfaceClass===0xff&&a.interfaceSubclass===0x42&&a.interfaceProtocol===1)));
 async function turnOn(d){
   log('Selected: '+d.manufacturerName+' '+d.productName);
-  const adb=new Adb(d,api,log);log('Connected: '+await adb.start());log('Reply: '+await adb.service('tcpip:5555'));}
+  try{
+    const adb=new Adb(d,api,log);log('Connected: '+await adb.start());
+    const reply=await adb.service('tcpip:5555');done=reply.includes('restarting in TCP mode');log('Reply: '+reply);
+  }finally{await d.close().catch(()=>{})} // never keep the headset claimed, another tab or run needs it
+}
 $('c').onclick=run(async()=>turnOn(await navigator.usb.requestDevice({filters:[{classCode:0xff,subclassCode:0x42,protocolCode:1}]})));
 // Chrome remembers a headset allowed earlier: it needs no tap, now or when it is plugged in.
-const auto=run(async()=>{const d=(await navigator.usb.getDevices()).find(isAdb);if(d)await turnOn(d)});
+// Once it worked, stay quiet: adbd restarts, the headset reappears on USB and the server is gone.
+const auto=run(async()=>{if(done)return;const d=(await navigator.usb.getDevices()).find(isAdb);if(d)await turnOn(d)});
 if(navigator.usb){navigator.usb.addEventListener('connect',auto);auto();}
 $('a').onclick=run(async()=>{const d=await navigator.usb.requestDevice({filters:[]});
   log('Device: '+d.manufacturerName+' '+d.productName+' '+d.vendorId.toString(16)+':'+d.productId.toString(16)+' classes '+
