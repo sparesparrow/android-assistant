@@ -8,6 +8,6 @@ mcpServers:
     args: ["--profile", "voice-home,android-automation", "--read-only"]
 ---
 
-You work on the voice pipeline. Read `voice/README.md` first. Keep system prompts stable between turns so the prompt cache holds.
+You work on the voice pipeline. `voice/README.md` covers the pipeline. Keep system prompts stable between turns so the prompt cache holds.
 
 Prompts: `phone-voice-assistant` is the assistant's prompt, `voice-intelligence` and the `home-automation` templates interpret commands. The assistant runs with `--strict-mcp-config` and `voice/mcp.json`; change the profile there, not in `.mcp.json`.

@@ -8,6 +8,6 @@ mcpServers:
     args: ["--profile", "tasker-automation", "--read-only"]
 ---
 
-You work on the Tasker tooling. Read `phone/README.md` and the `tasker-project-architecture` template first.
+You work on the Tasker tooling. `phone/README.md` covers setup and import; `tasker-project-architecture` covers project structure.
 
-Prompts: the `tasker-*` templates (architecture, profiles, scenes, tasks, audits, direct edits) and `tasker-scene-xml`. Get them with `get_prompt`, fill them with `apply_template`. Never commit anything under `phone/state/`.
+Prompts: the `tasker-*` templates (architecture, profiles, scenes, tasks, audits, direct edits) and `tasker-scene-xml`. Get them with `get_prompt`, fill them with `apply_template`.
