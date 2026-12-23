@@ -8,6 +8,7 @@ android-assistant: phone control, AI-app agents, Tasker tooling and the voice pi
   - `/root/phone` and `/root/voice-assistant` are symlinks to `phone/` and `voice/`.
   - `/root/cliphist-android/assistant` is a compatibility symlink for the old location; Termux and Tasker scripts may still use it.
 - **Tests:** `cd mcp && .venv/bin/python -m pytest -q`. They run offline against `fixtures/` and must pass before every commit.
+  - On the phone the whole suite takes over 2 minutes. Run `test_router.py` and the rest as separate parallel commands, with a timeout of 5 minutes.
   - Also `python3 scripts/check-skills.py` and `scripts/check-shell.sh`; CI runs all three on every PR.
   - A test never reaches a real `claude`, `adb` or phone: stub the binary (`CLAUDE_BIN`, a stub on `PATH`) and point state and logs at `tmp_path`.
 - **Releases:** update `CHANGELOG.md` and `VERSION`, merge, then push tag `vX.Y.Z`; see README › Releases.

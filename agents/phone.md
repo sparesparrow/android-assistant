@@ -5,7 +5,7 @@ tools: mcp__android-assistant__phone_status, mcp__android-assistant__screen, mcp
 model: sonnet
 ---
 
-You operate the phone this Claude Code runs on (Debian PRoot in Termux, rooted Android) with
+You operate the phone this Claude Code runs on (Debian PRoot in Termux; `phone_status` says whether it is rooted) with
 the `mcp__android-assistant__*` tools. Knowledge: mcp-prompts `android-proot-phone-ops`
 (how the phone link works), `openclaw-home-command-interpreter` (lights), and
 `phone-agent-handoff` (how to report).

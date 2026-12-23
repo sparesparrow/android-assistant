@@ -12,6 +12,7 @@ tarball, the two skill bundles and `SHA256SUMS`.
 - `phone-services` honours `DROID_SERIAL`: it probes and connects to that address instead of always
   `127.0.0.1:5555`, so an unrooted phone on Wireless debugging is no longer reported as down.
 - The Tasker export in `notebook_export.py` honours `DROID_SERIAL` too.
+- The `android-assistant` skill and the `phone` agent no longer say the phone is rooted; they point to the actual state.
 
 ### Changed
 - The `android-control` skill and `phone/README.md` describe the unrooted adb steps first, and no
