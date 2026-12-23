@@ -13,6 +13,8 @@ Claude Code here runs in Debian PRoot inside Termux on the phone itself. Every a
    Without root: turn on Wireless debugging, `adb pair 127.0.0.1:<pairing port>` once, then after each reboot
    `adb connect 127.0.0.1:<port>` and `adb -s 127.0.0.1:<port> tcpip 5555` (phone/README.md).
    With root: a Magisk boot script (`/data/adb/service.d/99-droid-adb.sh`, where installed) does this at boot.
+   Another device (a Pico headset): `DROID_REMOTE=1 DROID_SERIAL=$(cat /root/phone/state/headset-serial)`; adb only,
+   input goes to the window of the last `ui` read (text and keys are refused if focus moved), coordinates come from `ui`, never from `shot`.
 2. **root** – Termux `su`; works only when Claude Code runs in native Termux (PRoot hides Magisk's su).
 3. **rish** – Shizuku shell at `~/bin/rish` in Termux home.
 Intents (`droid open <url>`) need no backend: they use `termux-open-url`/`termux-am` from Termux.

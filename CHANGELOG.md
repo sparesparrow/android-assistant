@@ -18,6 +18,11 @@ tarball, the two skill bundles and `SHA256SUMS`.
   longer name a setup script that is not part of this repository.
 
 ### Added
+- Pico headset as a second device: `mcp/headset.py` (MCP server `android-assistant-pico`),
+  `phone/headset/headset-link` to find it on the hotspot, and a WebUSB page that turns on
+  `adb tcpip 5555` over the cable from an unrooted phone. `droid` has `DROID_REMOTE=1` for it.
+- Skill `pico-headset`, and a plugin marketplace (`.claude-plugin/`) with the plugin `pico-headset`: that
+  skill plus the MCP server.
 - `install.sh`: one-shot installer for a fresh Termux. Updates Termux, installs dependencies and
   `proot-distro` Debian, then in the PRoot installs apt packages and Claude Code, clones
   android-assistant and vrassist, builds the MCP venv, registers the MCP server and skills, and runs

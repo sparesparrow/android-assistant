@@ -119,6 +119,31 @@ The screen tools, `open`, `act`, notifications, the advisors, the voice pipeline
 need no root. Without root, adb is the transport: on Android 11+ use wireless debugging
 (`adb pair HOST:PORT`, then `adb connect HOST:PORT`) and set `DROID_SERIAL` to that address.
 
+## Pico headset (a second device)
+
+`mcp/headset.py` serves `headset_status`, `screen`, `act`, `scroll`, `open` and `notify` for a Pico headset
+on the phone's hotspot or Wi-Fi. It is a separate server, so the phone keeps its own:
+
+```bash
+claude mcp add -s user android-assistant-pico -- /root/android-assistant/mcp/.venv/bin/python /root/android-assistant/mcp/headset.py
+```
+
+1. On the headset: Settings > General > About, tap Software Version 7 times, then Developer > USB Debug.
+2. `phone/headset/headset-link` finds it on port 5555 and saves its address in `phone/state/headset-serial`.
+3. If the port is closed (first use, and expect it after a headset reboot): connect the cable and run
+   `phone/headset/headset-link --usb`. It opens a local WebUSB page in Chrome that runs `adb tcpip 5555` over
+   the cable; no root, computer or extra app is needed. The phone must be the USB host (Settings > Connected
+   devices > USB > controlled by This device).
+
+The skill `pico-headset` covers its use: `ln -sfn /root/android-assistant/skill/pico-headset ~/.claude/skills/pico-headset`.
+Skill and server also come as one plugin, instead of the two commands above:
+`claude plugin marketplace add /root/android-assistant`, then `claude plugin install pico-headset@android-assistant`.
+
+For `droid`, set `DROID_REMOTE=1` and `DROID_SERIAL=<address>`: input then goes to the window of the last `ui`
+read (a headset gives every app its own display), text and keys are refused if the wearer has moved to another
+window, and URLs open on the headset. Non-ASCII text cannot be typed there.
+Port 5555 is reachable from the same network; only adb keys accepted in the headset can connect.
+
 ## Tests and CI
 
 ```bash

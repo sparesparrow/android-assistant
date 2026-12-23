@@ -26,6 +26,7 @@ pieces together. Root is a setting (`ASSISTANT_ROOT=auto|yes|no`, README "Unroot
 | Home and car | MIA (`:8000`) and mosquitto (`:1883`) | `mqtt_publish` |
 | Phone events (notifications, app updates, Tasker) | Tasker / `phone/event-pub.py` → MQTT `phone/events/<kind>` | `wait_event` |
 | Full web browser without taking the phone screen | `browser/agent-browser` (Chromium on the VNC desktop, DevTools 127.0.0.1:9223) | MCP server `agent-browser` (Playwright) |
+| A Pico headset on the hotspot | `mcp/headset.py`, address from `phone/headset/headset-link` (`--usb` after a headset reboot) | MCP server `android-assistant-pico`: `headset_status`, `screen`, `act`, `scroll`, `open`, `notify` |
 | Other machines on the tailnet | `mcp/remote.py` (read-only `phone_status`, `screen`, `notify`; bearer token) | MCP Streamable HTTP, port 8791 |
 | Do the AI-app drivers still work after an app update? | `agents/app-eval.sh` + `mcp/app_eval.py` | `app-eval.sh run/check`, results in `phone/state/app-eval/` |
 

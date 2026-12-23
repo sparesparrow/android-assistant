@@ -80,3 +80,103 @@ def test_ascii_still_uses_input_text(d, monkeypatch):
     monkeypatch.setattr(d, "sh", lambda c, *a, **k: cmds.append(c) or "")
     d.cmd_type(["it's", "fine"])
     assert cmds == ["input text 'it'\\''s%sfine'"]
+
+
+# ---------- DROID_REMOTE: another device over adb (a Pico headset), not the phone we run on ----------
+DUMPS = {
+    "dumpsys input": "  FocusedDisplayId: 23\n  FocusedApplications:\n    displayId=23, name='x'\n",
+    "dumpsys display": 'mBaseDisplayInfo=DisplayInfo{"NS_APP[a]", displayId 23, displayGroupId 0, real 2400 x 1430, largest\n'
+                       'mBaseDisplayInfo=DisplayInfo{"b", displayId 2, real 10 x 20, largest\n',
+    "dumpsys window": "  mCurrentFocus=null  mFocusedApp=ActivityRecord{d9 u0 com.picovr.settings/.UnityActivity t210}\n"
+                      "  mCurrentFocus=Window{f5 u0 com.pico.browser.overseas/com.pico.browser.WebappActivity}\n",
+}
+
+
+@pytest.fixture
+def remote(d, monkeypatch, tmp_path):
+    cmds = []
+    monkeypatch.setattr(d, "OUT", str(tmp_path))
+    (tmp_path / "last_display").write_text("23")
+
+    def sh(c, *a, **k):
+        cmds.append(c)
+        return next((out for key, out in DUMPS.items() if c.startswith(key)), "")
+    monkeypatch.setattr(d, "REMOTE", True)
+    monkeypatch.setattr(d, "sh", sh)
+    monkeypatch.setattr(d, "run", lambda *a, **k: pytest.fail("ran a command on the phone itself"))
+    return d, cmds
+
+
+def test_remote_input_goes_to_the_focused_display(remote):
+    d, cmds = remote
+    d.cmd_tap(["60", "40"])
+    d.cmd_key(["back"])
+    d.cmd_type(["it's", "ok"])
+    assert [c for c in cmds if c.startswith("input")] == [
+        "input -d 23 tap 60 40", "input -d 23 keyevent 4", "input -d 23 text 'it'\\''s%sok'"]
+
+
+def test_remote_tap_stays_in_the_window_that_was_read(remote, tmp_path):
+    d, cmds = remote
+    (tmp_path / "last_display").write_text("30")          # read there, then the wearer focused 23
+    d.cmd_tap(["60", "40"])
+    d.cmd_longtap(["60", "40"])
+    assert cmds == ["input -d 30 tap 60 40", "input -d 30 swipe 60 40 60 40 800"]
+
+
+def test_remote_text_and_keys_are_refused_when_the_wearer_changed_window(remote, tmp_path):
+    d, cmds = remote
+    (tmp_path / "last_display").write_text("30")
+    for step in (lambda: d.cmd_type(["hello"]), lambda: d.cmd_key(["enter"])):
+        with pytest.raises(SystemExit, match="focus moved"):
+            step()
+    assert not [c for c in cmds if c.startswith("input")]
+
+
+def test_remote_swipe_stays_in_the_window_that_was_read(remote, tmp_path):
+    d, cmds = remote
+    (tmp_path / "last_display").write_text("2")
+    d.cmd_swipe(["up"])
+    assert cmds[-1] == "input -d 2 swipe 5 14 5 6 300"
+
+
+def test_remote_tap_needs_a_read_first(remote, tmp_path):
+    (tmp_path / "last_display").unlink()
+    with pytest.raises(SystemExit, match="read the screen first"):
+        remote[0].cmd_tap(["60", "40"])
+
+
+def test_remote_swipe_is_scaled_to_the_window(remote):
+    d, cmds = remote
+    d.cmd_swipe(["up"])
+    assert cmds[-1] == "input -d 23 swipe 1200 1001 1200 429 300"
+
+
+def test_remote_foreground_is_the_window_with_focus(remote):
+    assert remote[0].foreground() == "com.pico.browser.overseas/com.pico.browser.WebappActivity"
+
+
+def test_remote_opens_urls_on_the_device_and_quotes_them(remote):
+    d, cmds = remote
+    d.cmd_open(["https://example.com/?a=1&b='x'"])
+    assert cmds == ["am start -a android.intent.action.VIEW -d 'https://example.com/?a=1&b='\\''x'\\'''"]
+
+
+def test_remote_refuses_non_ascii_instead_of_using_the_phone_clipboard(remote):
+    with pytest.raises(SystemExit, match="non-ASCII"):
+        remote[0].cmd_type(["kůň"])
+
+
+def test_remote_never_falls_back_to_a_backend_on_the_phone(d, monkeypatch):
+    monkeypatch.setattr(d, "REMOTE", True)
+    monkeypatch.setattr(d, "PROBES", {"adb": lambda: None, "root": lambda: pytest.fail("root"), "rish": lambda: pytest.fail("rish")})
+    with pytest.raises(SystemExit, match="no shell backend"):
+        d.sh_prefix()
+
+
+def test_local_input_has_no_display_argument(d, monkeypatch):
+    cmds = []
+    monkeypatch.setattr(d, "sh", lambda c, *a, **k: cmds.append(c) or "")
+    d.cmd_tap(["1", "2"])
+    d.cmd_swipe(["up"])
+    assert cmds == ["input tap 1 2", "input swipe 540 1600 540 600 300"]

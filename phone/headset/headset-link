@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""headset-link: (re)connect adb to a Pico headset that shares this phone's hotspot or Wi-Fi.
+
+Tries the last address, then looks for port 5555 on the phone's own private /24 networks. The address
+that works is saved in phone/state/headset-serial, where mcp/headset.py reads it.
+If nothing answers (the headset was rebooted), `headset-link --usb` turns the port on again over a USB
+cable, without root or a computer: it opens a local WebUSB page in Chrome and waits for it.
+"""
+import ipaddress, os, re, socket, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+STATE = Path(os.environ.get("ASSISTANT_STATE", HERE.parent / "state"))
+SAVED = STATE / "headset-serial"
+PORT = 5555
+
+
+def out(cmd, timeout=15):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return p.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def networks(ifconfig):
+    """(own address, /24 network) of each private interface; mobile data (rmnet) and loopback are left out.
+    Networks over a USB cable come last: their address is gone once the cable is unplugged."""
+    found = []
+    for block in re.split(r"\n(?=\S)", ifconfig):
+        m = re.search(r"inet (\d+\.\d+\.\d+\.\d+)\s+netmask 255\.255\.255\.0", block)
+        if m and not block.startswith(("lo", "rmnet", "tun")) and ipaddress.ip_address(m[1]).is_private:
+            cable = block.startswith(("ncm", "usb", "rndis"))
+            found.append((cable, m[1], ipaddress.ip_network(m[1] + "/24", strict=False)))
+    return [(ip, net) for _, ip, net in sorted(found, key=lambda f: f[0])]
+
+
+def is_open(ip):
+    try:
+        socket.create_connection((ip, PORT), 1.5).close()
+        return ip
+    except OSError:
+        return None
+
+
+def connect(serial):
+    """True if serial is a Pico headset that accepts our key. Anything else is disconnected again."""
+    out(["adb", "connect", serial])
+    if out(["adb", "-s", serial, "shell", "getprop ro.product.manufacturer"]).strip().lower() == "pico":
+        STATE.mkdir(parents=True, exist_ok=True)
+        SAVED.write_text(serial + "\n")
+        print("connected:", serial)
+        return True
+    out(["adb", "disconnect", serial])
+    return False
+
+
+def find():
+    if SAVED.exists() and is_open(SAVED.read_text().strip().split(":")[0]) and connect(SAVED.read_text().strip()):
+        return True
+    own = networks(out(["ifconfig"]))
+    hosts = [str(h) for _, net in own for h in net.hosts() if str(h) not in {ip for ip, _ in own}]
+    with ThreadPoolExecutor(100) as pool:
+        return any(connect(f"{ip}:{PORT}") for ip in list(pool.map(is_open, hosts)) if ip)
+
+
+def find_after_restart():
+    """adbd needs a few seconds to come back in TCP mode."""
+    for _ in range(6):
+        time.sleep(3)
+        if find():
+            return True
+    return False
+
+
+def usb():
+    page = subprocess.Popen(["node", str(HERE / "server.mjs")], stdout=subprocess.PIPE, text=True)
+    try:
+        url = page.stdout.readline().strip()
+        print("Page:", url, "\nIn Chrome tap 1, pick the headset, accept the prompt in it, then tap 2. Ctrl+C stops.", flush=True)
+        out([str(HERE.parent / "phone-services"), "native",
+             f"am start -a android.intent.action.VIEW -d '{url}' -p com.android.chrome"], 20)
+        for line in page.stdout:
+            print(line.rstrip(), flush=True)
+            if "restarting in TCP mode" in line:
+                return True
+        return False
+    finally:
+        page.terminate()
+
+
+if __name__ == "__main__":
+    if find() or ("--usb" in sys.argv[1:] and usb() and find_after_restart()):
+        sys.exit(0)
+    sys.exit("headset-link: no headset with port 5555 open. Is it awake and on the same network? "
+             "After a headset reboot, connect the cable and run: headset-link --usb")
