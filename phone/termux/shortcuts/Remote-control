@@ -1,0 +1,5 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Termux:Widget shortcut: serve /root/android-assistant to Claude Code Remote Control, so a session
+# on claude.ai or in the Claude app can work on the phone. It runs until this session is closed.
+"$HOME/bin/debian" -- bash -lc 'cd /root/android-assistant && exec claude remote-control'
+printf '\n[Enter to close] '; read -r _
