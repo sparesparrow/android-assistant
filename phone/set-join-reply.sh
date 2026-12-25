@@ -17,5 +17,7 @@ D=$(printf '%s' "$D" | tr -d '[:space:]')
 (umask 077; mkdir -p "$(dirname "$F")"; touch "$F")
 chmod 600 "$F"
 sed -i '/^[[:space:]]*\(export[[:space:]]\+\)\?JOIN_\(API_KEY\|REPLY_DEVICE_ID\)=/d' "$F"
+# an env file without a final newline would glue our first line to its last one
+[ ! -s "$F" ] || [ -z "$(tail -c1 "$F")" ] || echo >>"$F"
 printf 'JOIN_API_KEY=%s\nJOIN_REPLY_DEVICE_ID=%s\n' "$K" "$D" >>"$F"
 echo "saved to $F"

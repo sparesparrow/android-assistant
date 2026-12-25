@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from http.client import HTTPException
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -30,17 +31,26 @@ def settings(env) -> dict[str, str]:
     return {k: v.strip().strip("\"'") for k, eq, v in pairs if eq}
 
 
+def plain(text: str) -> str:
+    """Break ":=:" and "=:=", so that an answer can never read as a Tasker command where it lands
+    (a pushed "agent:=:phone:=:..." must not start another run)."""
+    return text.replace("=:", "= :")
+
+
 def send(title: str, text: str, env=os.environ, opener=urlopen) -> int:
     cfg = settings(env)
     key, device = cfg.get("JOIN_API_KEY"), cfg.get("JOIN_REPLY_DEVICE_ID")
+    if device and device.startswith("group."):
+        print("join reply: set one device, not a group; nothing sent", file=sys.stderr)
+        return 1
     if not key or not device:
         print("join reply: not set up (phone/set-join-reply.sh); nothing sent", file=sys.stderr)
         return 0
-    query = urlencode({"apikey": key, "deviceId": device, "title": title, "text": text[:TEXT_MAX]})
+    query = urlencode({"apikey": key, "deviceId": device, "title": plain(title), "text": plain(text)[:TEXT_MAX]})
     try:
         with opener(f"{SEND}?{query}", timeout=20) as r:
             ok = json.loads(r.read(65536)).get("success") is True
-    except (OSError, ValueError, AttributeError) as e:
+    except (OSError, HTTPException, ValueError, AttributeError) as e:
         # the exception text can hold the URL, and so the key: print its type only
         print(f"join reply: send failed ({type(e).__name__})", file=sys.stderr)
         return 1

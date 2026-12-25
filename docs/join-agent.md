@@ -33,6 +33,9 @@ In a terminal on the phone (not through Claude, so the key stays out of its tran
 debian -- /root/phone/set-join-reply.sh
 ```
 
+If you imported "Claude Join" before answers were added, run `agents/install.sh` and import the
+project again: the old task never sends an answer back. Choose a device other than this phone.
+
 It asks for your Join API key (joinjoaomgcd.appspot.com, pick a device, **Join API**, **Show**)
 and the id of the device that gets the answers, and stores both in
 `~/.config/android-assistant/env` (mode 0600). The answer arrives there as a notification titled

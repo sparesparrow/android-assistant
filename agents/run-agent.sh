@@ -33,24 +33,29 @@ case $agent in ''|*[!a-z0-9-]*) echo "usage: run-agent.sh <agent> [origin] < pro
 [ -f "$AGENTS_DIR/$agent.md" ] || { echo "no agent '$agent' in $AGENTS_DIR" >&2; exit 2; }
 case $origin in tasker|join|shell|ssh) ;; *) origin=ssh ;; esac
 
-prompt=$(head -c $((PROMPT_MAX + 1)) | tr -d '\r')
-[ -n "${prompt//[[:space:]]/}" ] || { echo "empty prompt" >&2; exit 2; }
-[ ${#prompt} -le $PROMPT_MAX ] || { echo "prompt longer than $PROMPT_MAX characters" >&2; exit 2; }
-if [ "$origin" = tasker ]; then
-  prompt+=$'\n\n(Started from a Tasker task on the phone. Nobody can answer questions during this run; finish on your own and end with the report.)'
-fi
-if [ "$origin" = join ]; then
-  prompt+=$'\n\n(Started by a Join push from another device. Nobody can answer questions during this run; finish on your own and end with a short report: it is sent back through Join.)'
-fi
-
 mkdir -p "$STATE" "$(dirname "$LOG")"
 log() { printf '%s [%s/%s] %s\n' "$(date '+%F %T')" "$agent" "$origin" "$*" >>"$LOG"; }
 notify() {  # title, text: phone notification over the adb loopback (as the MCP notify tool)
   local q t
   q=$(printf '%s' "${2:0:1000}" | sed "s/'/'\\\\''/g"); t=$(printf '%s' "${1:0:80}" | sed "s/'/'\\\\''/g")
   timeout 15 "$ADB_BIN" -s 127.0.0.1:5555 shell "cmd notification post -S bigtext -t '$t' claude-agent-$agent '$q'" >/dev/null 2>&1
-  if [ "$origin" = join ]; then printf '%s' "$2" | timeout 30 "$JOIN_REPLY" "$1" >>"$LOG" 2>&1; fi
+  if [ "$origin" = join ]; then printf '%s' "$2" | timeout 30 "$JOIN_REPLY" "$1" >>"$LOG" 2>&1 || log "join reply failed rc=$?"; fi
 }
+
+prompt=$(head -c $((PROMPT_MAX + 1)) | tr -d '\r')
+[ -n "${prompt//[[:space:]]/}" ] || { echo "empty prompt" >&2; exit 2; }
+if [ ${#prompt} -gt $PROMPT_MAX ]; then
+  log "refused: prompt longer than $PROMPT_MAX characters"
+  # whoever pushed is elsewhere and saw "working...": tell them
+  [ "$origin" != join ] || notify "Claude $agent" "not run: prompt longer than $PROMPT_MAX characters"
+  echo "prompt longer than $PROMPT_MAX characters" >&2; exit 2
+fi
+if [ "$origin" = tasker ]; then
+  prompt+=$'\n\n(Started from a Tasker task on the phone. Nobody can answer questions during this run; finish on your own and end with the report.)'
+fi
+if [ "$origin" = join ]; then
+  prompt+=$'\n\n(Started by a Join push from another device. Nobody can answer questions during this run; finish on your own and end with a short report: it is sent back through Join.)'
+fi
 
 # ensure never runs su (mic down -> plain adb child + note in ensure.log); root is pa-restart at a tty
 if [ "${AGENT_ENSURE:-1}" = 1 ]; then
