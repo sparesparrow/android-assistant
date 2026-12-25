@@ -1,0 +1,5 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Tasker RUN_COMMAND target (task "Join Remote Control"): start Claude Code Remote Control in the
+# Debian PRoot. Takes no arguments and reads nothing from the pushed text.
+command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock
+exec "$HOME/bin/debian" -- /root/android-assistant/phone/remote-control.sh --headless

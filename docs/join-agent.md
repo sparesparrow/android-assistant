@@ -33,6 +33,27 @@ If it shows `Join Agent: no agent:=: text`, your Join version puts the text in a
 Look it up in the event's variable list, add it to `FIELDS` in `phone/tasker/build-claude-join.py`
 and import again. The variable names in `FIELDS` have not been verified on this phone.
 
+## Start Remote Control through Join
+
+`rc:=:start` pushed through Join starts `claude remote-control` in `/root/android-assistant`, so a
+session on claude.ai or in the Claude app can work on the phone. It needs the phone online, not a
+VPN or an open port. It runs until the phone restarts or the process is stopped.
+
+```
+Join push "rc:=:start" -> Tasker profile -> task "Join Remote Control"
+  -> Termux ~/.termux/tasker/remote-control -> phone/remote-control.sh --headless
+```
+
+Set up once, with the phone in hand:
+
+1. `git pull`, then `phone/termux/setup-termux.sh` (installs the script and the widget shortcut).
+2. Tap the Termux:Widget shortcut **Remote-control** once: answer the trust and enable questions,
+   then close it. Without this the headless start stops at the question.
+3. Import the project as above, and add a second Join profile: received push, text filter exactly
+   `rc:=:start`, task = **Join Remote Control**.
+4. Test it with a push while you still have the phone. If nothing appears on claude.ai, read
+   `/root/phone/logs/remote-control.log` and `remote-control.log.last` beside it.
+
 ## Safety
 
 - Anyone who can push to this phone through Join (your account, or your Join API key) can task
