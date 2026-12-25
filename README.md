@@ -33,7 +33,7 @@ installs apt packages and Claude Code, clones this repo and [vrassist](https://g
 builds the MCP venv, registers the MCP server and the skills, and runs `phone/termux/setup-termux.sh`,
 `phone-services ssh-key`, `agents/install.sh` and `phone-services ensure`. It is idempotent (run it again to
 update), asks no questions, and logs to `~/android-assistant-install.log`. Options: `--ref BRANCH`,
-`--root yes|no|auto` (sets `ASSISTANT_ROOT`), `--no-vrassist`, `--no-claude`, `--skip-phone`, `--dry-run`.
+`--root yes|no|auto` (sets `ASSISTANT_ROOT`), `--no-vrassist`, `--map3d`, `--no-claude`, `--skip-phone`, `--dry-run`.
 Left for you: `cc` then `/login`, the Termux plugin apps, adb on loopback, the ElevenLabs key. The script
 lists them at the end. The manual steps below are what it automates.
 
@@ -53,6 +53,16 @@ phone/phone-services ensure            # adb loopback, mic server, sshd
 ```
 
 The one-time root and Magisk setup (adb on loopback, boot script) is in `phone/README.md`, and the voice setup is in `voice/README.md`. Store the ElevenLabs key with `phone/set-elevenlabs-key.sh`. It is never committed.
+
+## 3D maps (map3d)
+
+[map3d](https://github.com/sparesparrow/map3d) turns folders, repositories, the prompt library or loose
+notes into 3D maps for a Quest or Pico headset. `install.sh --map3d` clones it to `/root/map3d`, registers
+the MCP server `map3d` and links its skill. It moves map3d's headset server from port 8791, which
+`mcp/remote.py` uses, to 8793 (`MAP3D_HTTP_PORT`), and gives it this repo's venv for voice when
+`/root/mia-venv` is missing. A `map3d` server you registered before keeps its old settings: run
+`claude mcp remove -s user map3d` and install again. `map_send` also serves https on port 8792 on all
+interfaces, under a secret path, until `python3 -m map3d.serve stop`.
 
 ## Agent browser
 
