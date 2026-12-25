@@ -338,13 +338,13 @@ def cmd_shot(_):
 
 def cmd_open(a):
     t = a[0]
-    if REMOTE and ":" in t:
+    if ":" in t and (REMOTE or "://" not in t):  # tel:, geo:… are links too, not packages
         print("opened", t, sh(f"am start -a android.intent.action.VIEW -d {quote(t)}").strip())
         return
     if "://" in t:
         r = run([os.path.join(TERMUX_BIN, "termux-open-url"), t])
-    else:
-        r = run(sh_prefix()[1](f"monkey -p {t} -c android.intent.category.LAUNCHER 1"))
+    else:  # the target comes from a model: the shell must get it as one quoted word
+        r = run(sh_prefix()[1](f"monkey -p {quote(t)} -c android.intent.category.LAUNCHER 1"))
     print("opened", t, "" if r.returncode == 0 else r.stderr.decode(errors="replace"))
 
 
