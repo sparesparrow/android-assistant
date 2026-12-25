@@ -19,6 +19,8 @@ tarball, the two skill bundles and `SHA256SUMS`.
   longer name a setup script that is not part of this repository.
 
 ### Added
+- Tasker project "Claude Join": a Join push `agent:=:<name>:=:<prompt>` starts that phone agent
+  (`phone/tasker/import-claude-join.sh`, `docs/join-agent.md`).
 - Pico headset as a second device: `mcp/headset.py` (MCP server `android-assistant-pico`),
   `phone/headset/headset-link` to find it on the hotspot, and a WebUSB page that turns on
   `adb tcpip 5555` over the cable from an unrooted phone. `droid` has `DROID_REMOTE=1` for it.
