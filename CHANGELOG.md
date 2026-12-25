@@ -19,6 +19,8 @@ tarball, the two skill bundles and `SHA256SUMS`.
   longer name a setup script that is not part of this repository.
 
 ### Added
+- Task "Join Remote Control": a Join push `rc:=:start` starts Claude Code Remote Control on the phone
+  (`phone/remote-control.sh`, `docs/join-agent.md`).
 - Termux:Widget shortcut `Remote-control`: one tap starts `claude remote-control` in
   `/root/android-assistant`.
 - `install.sh --map3d` installs [map3d](https://github.com/sparesparrow/map3d) next to android-assistant, with
