@@ -19,6 +19,8 @@ tarball, the two skill bundles and `SHA256SUMS`.
   longer name a setup script that is not part of this repository.
 
 ### Added
+- Termux:Widget shortcut `Remote-control`: one tap starts `claude remote-control` in
+  `/root/android-assistant`.
 - `install.sh --map3d` installs [map3d](https://github.com/sparesparrow/map3d) next to android-assistant, with
   its headset server on port 8793 so it no longer collides with `mcp/remote.py` on 8791.
 - Skill `adb-restore`: get the adb link on port 5555 back, rooted or not.
