@@ -19,6 +19,7 @@
 set -u
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$HERE/mode.sh"
+. "$HERE/../voice/pyenv.sh"
 P=${PHONE_DIR:-/root/phone}   # overridable for tests (test_phone_services.py)
 T=/data/data/com.termux/files
 TH=$T/home
@@ -45,7 +46,7 @@ adb_connect() {
   adb_up && return 0
   serial_port_open || return 1
   adb connect "$SERIAL" >/dev/null 2>&1; sleep 1; adb_up
-}
+} 8>&- 9>&-  # the first adb call forks the adb server: it must not inherit (and hold) the ensure/watch locks
 pa_up() {
   port_open 4713 && PULSE_SERVER=127.0.0.1 timeout 4 pactl list short sources 2>/dev/null | grep -q OpenSL_ES_source
 }
@@ -90,7 +91,7 @@ va_start() {  # voice-assistant HTTP trigger for Tasker's HTTP Request action
   [ -f "$VA/http_trigger.py" ] || return 1
   # 8>&- 9>&-: don't let the long-lived server inherit the ensure/watch lock fds (it would hold them forever)
   mkdir -p "$VA/state" "$VA/logs"
-  setsid nohup /root/mia-venv/bin/python -I "$VA/http_trigger.py" >>"$VA/logs/http.log" 2>&1 8>&- 9>&- &
+  setsid nohup "$(va_python)" -I "$VA/http_trigger.py" >>"$VA/logs/http.log" 2>&1 8>&- 9>&- &
   echo $! >"$VA/state/http.pid"
   for _ in 1 2 3 4 5; do sleep 1; va_up && return 0; done; return 1
 }

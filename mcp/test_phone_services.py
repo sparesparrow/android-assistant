@@ -432,3 +432,30 @@ def test_broker_log_is_capped_by_the_kernel_even_when_no_ensure_runs(ps):
     [call] = [c for c in ps.calls() if c.startswith("mosquitto -c")]
     cap_blocks = int(call.rsplit("ulimit-f=", 1)[1])
     assert 0 < cap_blocks * 1024 <= 64 * 1024 * 1024
+
+
+def test_adb_connect_does_not_leak_the_lock_fds(ps):
+    # the first adb call forks the adb server, which would hold an inherited ensure/watch lock for good
+    adb = ps.dir / "bin" / "adb"
+    adb.write_text("#!/bin/bash\n"
+                   'for fd in 8 9; do [ -e /proc/$$/fd/$fd ] && echo "$1 fd$fd" >>"$STUB_DIR/leaks.log"; done\n'
+                   'echo "adb $*" >>"$STUB_DIR/calls.log"\n'
+                   'case "$*" in *"shell true") exit 1;; esac\n')
+    ps("ensure", STUB_PORTS="5555 4713", STUB_PA_UP="1", STUB_VA_UP="1")
+    assert "adb connect 127.0.0.1:5555" in ps.calls()
+    assert not (ps.dir / "leaks.log").exists()  # any earlier adb call would start the server too
+
+
+def test_va_start_runs_the_interpreter_va_python_picks(ps):
+    va = ps.dir / "va"
+    va.mkdir()
+    (va / "http_trigger.py").write_text("")
+    python = ps.dir / "fake-python"
+    python.write_text('#!/bin/bash\necho "python $*" >>"$STUB_DIR/calls.log"\n')
+    python.chmod(0o755)
+    ps("va-restart", STUB_PORTS="", STUB_VA_UP="1", VA_PYTHON=str(python))
+    for _ in range(50):
+        if f"python -I {va}/http_trigger.py" in ps.calls():
+            break
+        time.sleep(0.05)
+    assert f"python -I {va}/http_trigger.py" in ps.calls()
