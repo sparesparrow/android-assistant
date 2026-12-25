@@ -19,6 +19,8 @@ tarball, the two skill bundles and `SHA256SUMS`.
   longer name a setup script that is not part of this repository.
 
 ### Added
+- `install.sh --map3d` installs [map3d](https://github.com/sparesparrow/map3d) next to android-assistant, with
+  its headset server on port 8793 so it no longer collides with `mcp/remote.py` on 8791.
 - Skill `adb-restore`: get the adb link on port 5555 back, rooted or not.
 - Pico headset as a second device: `mcp/headset.py` (MCP server `android-assistant-pico`),
   `phone/headset/headset-link` to find it on the hotspot, and a WebUSB page that turns on

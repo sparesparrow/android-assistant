@@ -11,6 +11,7 @@
 #   2. proot-distro: install Debian
 #   3. Debian PRoot: apt packages, Claude Code, android-assistant and vrassist clones, MCP venv,
 #      `claude mcp add`, skills, /root/phone and /root/voice-assistant links, login profile
+#      (with --map3d also sparesparrow/map3d: 3D maps for the headset)
 #   4. Termux again: phone/termux/setup-termux.sh (properties, bashrc, widget shortcuts, boot script),
 #      loopback sshd
 #   5. Debian: phone-services ssh-key, agents/install.sh, phone-services ensure (skip: --skip-phone)
@@ -20,15 +21,16 @@ set -euo pipefail
 
 REPO_AA=${AA_REPO_AA:-https://github.com/sparesparrow/android-assistant}
 REPO_VR=${AA_REPO_VR:-https://github.com/sparesparrow/vrassist}
+REPO_MAP3D=${AA_REPO_MAP3D:-https://github.com/sparesparrow/map3d}
 REF=${AA_REF:-main}
 DISTRO=debian
 ROOT_MODE=auto          # ASSISTANT_ROOT: auto|yes|no, written to the PRoot's config.env
-DRY=0 WITH_VR=1 WITH_CLAUDE=1 WITH_PHONE=1 PRINT_STAGE=0
+DRY=0 WITH_VR=1 WITH_MAP3D=0 WITH_CLAUDE=1 WITH_PHONE=1 PRINT_STAGE=0
 LOG=${AA_LOG:-$HOME/android-assistant-install.log}
 WARNINGS=()
 
 usage() {
-  sed -n '2,20p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//' || true
+  sed -n '2,21p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//' || true
   cat <<'EOF'
 
 Options:
@@ -36,6 +38,7 @@ Options:
   --ref REF         git branch or tag of android-assistant to check out (default: main)
   --root yes|no|auto  is the phone rooted? Written to ~/.config/android-assistant/config.env (default: auto)
   --no-vrassist     do not clone sparesparrow/vrassist
+  --map3d           also install sparesparrow/map3d in /root/map3d (MCP server and skill)
   --no-claude       do not install Claude Code in the PRoot
   --skip-phone      skip phone-services ssh-key, agents/install.sh and phone-services ensure
   --print-stage     print the script that runs inside the PRoot and exit (for testing)
@@ -50,6 +53,7 @@ while [ $# -gt 0 ]; do
     --root) ROOT_MODE=${2:?--root needs yes, no or auto}; shift
             case $ROOT_MODE in yes|no|auto) ;; *) echo "--root: yes, no or auto" >&2; exit 2 ;; esac ;;
     --no-vrassist) WITH_VR=0 ;;
+    --map3d) WITH_MAP3D=1 ;;
     --no-claude) WITH_CLAUDE=0 ;;
     --skip-phone) WITH_PHONE=0 ;;
     --print-stage) PRINT_STAGE=1 ;;
@@ -132,10 +136,14 @@ phase_base() {
   ln -sfn "$AA/phone" /root/phone
   ln -sfn "$AA/voice" /root/voice-assistant
 
+  if [ "${AA_MAP3D:-0}" = 1 ]; then setup_map3d; fi
+
   say "Debian login profile and ASSISTANT_ROOT=$AA_ROOT"
   cat >/etc/profile.d/phone-services.sh <<'PROFILE'
 # Installed by android-assistant/install.sh. Debian login: audio variables, claude on PATH, phone-services watcher.
 export PULSE_SERVER=127.0.0.1 AUDIODRIVER=pulseaudio
+# map3d's headset server defaults to 8791, which is mcp/remote.py's port
+export MAP3D_HTTP_PORT=8793
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
 # watch holds a lock, so a second copy exits at once
 if [ -x /root/phone/phone-services ] && [ -z "${AA_NO_WATCH:-}" ]; then
@@ -151,6 +159,25 @@ PROFILE
 
   say "offline tests of the MCP server"
   (cd "$AA/mcp" && .venv/bin/python -m pytest -q -x) || warn "tests failed: the install is usable, but check 'cd $AA/mcp && .venv/bin/python -m pytest -q'"
+}
+
+# map3d next to android-assistant. Its HTTP port moves off 8791 (mcp/remote.py), and without the
+# MIA venv its headset voice runs eleven.py with this repo's venv.
+setup_map3d() {
+  local dir=${AA_MAP3D_DIR:-/root/map3d}
+  local envs=(-e MAP3D_HTTP_PORT=8793)
+  say "git: map3d"
+  apt-get -y -q --no-install-recommends install openssl iproute2 || warn "no openssl or iproute2: map3d cannot serve the headset"
+  sync_repo "$AA_REPO_MAP3D" "$dir" || { warn "map3d clone failed, skipping it"; return 0; }
+  [ -d "$dir/mcp/.venv" ] || python3 -m venv "$dir/mcp/.venv"
+  "$dir/mcp/.venv/bin/pip" install -q "mcp>=2" pillow || { warn "map3d: pip install failed, skipping it"; return 0; }
+  [ -x "${AA_MIA_PYTHON:-/root/mia-venv/bin/python}" ] || envs+=(-e "MAP3D_ELEVEN_PY=$AA/mcp/.venv/bin/python")
+  if command -v claude >/dev/null 2>&1; then
+    claude mcp get map3d >/dev/null 2>&1 ||
+      claude mcp add -s user map3d "${envs[@]}" -- "$dir/mcp/.venv/bin/python" "$dir/mcp/server.py"
+    mkdir -p "$HOME/.claude/skills"
+    ln -sfn "$dir/skill/map3d" "$HOME/.claude/skills/map3d"
+  fi
 }
 
 # sync_repo URL DIR: clone, or fast-forward an existing clone (never discards local changes)
@@ -217,7 +244,7 @@ free_kb=$(df -Pk "${PREFIX:-$HOME}" 2>/dev/null | awk 'NR==2{print $4}' || true)
 check "no network: cannot reach github.com" curl -fsI -m 15 -o /dev/null https://github.com
 PREFIX=${PREFIX:-/data/data/com.termux/files/usr}     # only unset on a desktop --dry-run
 command -v termux-wake-lock >/dev/null 2>&1 && [ "$DRY" = 0 ] && { termux-wake-lock || true; trap 'termux-wake-unlock 2>/dev/null || true' EXIT; }
-echo "ref=$REF root=$ROOT_MODE vrassist=$WITH_VR claude=$WITH_CLAUDE phone=$WITH_PHONE"
+echo "ref=$REF root=$ROOT_MODE vrassist=$WITH_VR map3d=$WITH_MAP3D claude=$WITH_CLAUDE phone=$WITH_PHONE"
 
 # ---------------------------------------------------------------------------------------------
 say "1/5 Termux: update, dependencies, storage, sshd"
@@ -267,7 +294,7 @@ run_stage() { # run_stage PHASE
   if [ "$DRY" = 1 ]; then echo "+ (PRoot) bash /root/.aa-install-stage.sh $1   # $(stage_script | wc -l) lines, see --print-stage"; return 0; fi
   stage_script >"$f"; chmod 700 "$f"
   pd env AA_REPO_AA="$REPO_AA" AA_REPO_VR="$REPO_VR" AA_REF="$REF" AA_ROOT="$ROOT_MODE" \
-     AA_VRASSIST="$WITH_VR" AA_CLAUDE="$WITH_CLAUDE" bash /root/.aa-install-stage.sh "$1" </dev/null
+     AA_VRASSIST="$WITH_VR" AA_MAP3D="$WITH_MAP3D" AA_REPO_MAP3D="$REPO_MAP3D" AA_CLAUDE="$WITH_CLAUDE" bash /root/.aa-install-stage.sh "$1" </dev/null
   local rc=$?
   rm -f "$f"
   return $rc
