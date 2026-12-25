@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build the Tasker project "Claude Join": tasks that a text pushed through Join starts ("Join
-Agent" runs a phone agent, "Join Remote Control" starts Claude Code Remote Control), as one .prj.xml for Tasker's own importer (import-claude-join.sh).
+Agent" runs a phone agent, "Join Remote Control" starts Claude Code Remote Control), as one
+.prj.xml for Tasker's own importer (import-claude-join.sh).
 
   agent:=:<name>:=:<prompt>          e.g.  agent:=:gemini:=:What changed in Android 16? +Search
   rc:=:start                         this exact text, nothing else
@@ -11,10 +12,10 @@ Agent" runs a phone agent, "Join Remote Control" starts Claude Code Remote Contr
 The profiles that call the tasks (Join's "received push" event) are made in Tasker's UI
 (docs/join-agent.md): their XML is not hand-written here.
 
-"Join Agent" takes only the names in agents/*.md, and hands the prompt to the same Termux
-agent-<name> script as the "Agent <name>" tasks, on stdin. The pushed text never reaches a
-command line. Whoever can push to this phone through Join can task an agent. No token or
-secret is in this XML.
+"Join Agent" takes only the names in agents/*.md, and hands the prompt on stdin to the Termux
+join-<name> script (agents/install.sh), which marks the run as started by Join. The pushed text
+never reaches a command line. Whoever can push to this phone through Join can task an agent. No
+token or secret is in this XML.
 """
 from __future__ import annotations
 
@@ -46,7 +47,7 @@ FIELDS = ("jointext", "joinmessage", "par1")
 
 
 def js_dispatch(names: list[str]) -> str:
-    paths = {n: f"{agents_project.TERMUX_TASKER}/agent-{n}" for n in names}
+    paths = {n: f"{agents_project.TERMUX_TASKER}/join-{n}" for n in names}
     reads = "".join(f"  if (typeof {f} !== 'undefined') seen.push(String({f}));\n" for f in FIELDS)
     return (
         "(function () {\n"

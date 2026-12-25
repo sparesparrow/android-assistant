@@ -1,7 +1,7 @@
 #!/bin/bash
 # Install the phone agents (idempotent):
 #   1. ~/.claude/agents/<name>.md -> symlinks to assistant/agents/*.md  (claude --agent <name>)
-#   2. Termux ~/.termux/tasker/claude-agent + agent-<name> wrappers     (Tasker RUN_COMMAND targets)
+#   2. Termux ~/.termux/tasker/claude-agent + agent-, join-<name>       (Tasker RUN_COMMAND targets)
 #   3. a dedicated Termux key, authorized in the PRoot agent sshd only (forced command run-agent.sh)
 #   4. allow-external-apps = true in ~/.termux/termux.properties         (lets Tasker's RUN_COMMAND in)
 #   5. phone-services ensure -> agent sshd on 127.0.0.1:8023
@@ -23,8 +23,12 @@ for n in $names; do
   printf '#!/data/data/com.termux/files/usr/bin/sh\n# Tasker RUN_COMMAND target: prompt on stdin.\nexec "$HOME/.termux/tasker/claude-agent" %s tasker\n' "$n" \
     >"$TH/.termux/tasker/agent-$n"
   chmod 755 "$TH/.termux/tasker/agent-$n"
+  # the same for a Join push (project Claude Join): the answer can go back through Join
+  printf '#!/data/data/com.termux/files/usr/bin/sh\n# Tasker RUN_COMMAND target: prompt on stdin.\nexec "$HOME/.termux/tasker/claude-agent" %s join\n' "$n" \
+    >"$TH/.termux/tasker/join-$n"
+  chmod 755 "$TH/.termux/tasker/join-$n"
 done
-echo "termux: ~/.termux/tasker/claude-agent, agent-{$(echo $names | tr ' ' ,)}"
+echo "termux: ~/.termux/tasker/claude-agent, {agent,join}-{$(echo $names | tr ' ' ,)}"
 
 $PS native 'test -f ~/.ssh/proot_agent_ed25519 || ssh-keygen -q -t ed25519 -N "" -C tasker-proot-agent -f ~/.ssh/proot_agent_ed25519'
 pub=$($PS native 'cat ~/.ssh/proot_agent_ed25519.pub')

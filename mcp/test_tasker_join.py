@@ -44,7 +44,7 @@ def test_push_starts_the_named_agent_with_the_prompt_on_stdin(field):
     prompt = "Shrň 'tohle'; $(reboot)\ndruhý řádek :=: konec"
     intents, _ = run(**{field: "agent:=:gemini:=:" + prompt})
     extras = intents[0][7]
-    assert extras[0].endswith("/.termux/tasker/agent-gemini")
+    assert extras[0].endswith("/.termux/tasker/join-gemini")
     assert extras[1] == "com.termux.RUN_COMMAND_STDIN:" + prompt
 
 

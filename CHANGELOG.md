@@ -23,11 +23,13 @@ tarball, the two skill bundles and `SHA256SUMS`.
   (`phone/remote-control.sh`, `docs/join-agent.md`).
 - Termux:Widget shortcut `Remote-control`: one tap starts `claude remote-control` in
   `/root/android-assistant`.
-- Tasker project "Claude Join": a Join push `agent:=:<name>:=:<prompt>` starts that phone agent
-  (`phone/tasker/import-claude-join.sh`, `docs/join-agent.md`).
 - `install.sh --map3d` installs [map3d](https://github.com/sparesparrow/map3d) next to android-assistant, with
   its headset server on port 8793 so it no longer collides with `mcp/remote.py` on 8791.
 - Skill `adb-restore`: get the adb link on port 5555 back, rooted or not.
+- Tasker project "Claude Join": a Join push `agent:=:<name>:=:<prompt>` starts that phone agent
+  (`phone/tasker/import-claude-join.sh`, `docs/join-agent.md`).
+- The answer to a Join push can come back through Join: `phone/set-join-reply.sh` stores your Join API key
+  and the device to answer to (`agents/join-reply.py`). Without them the answer stays on the phone.
 - Pico headset as a second device: `mcp/headset.py` (MCP server `android-assistant-pico`),
   `phone/headset/headset-link` to find it on the hotspot, and a WebUSB page that turns on
   `adb tcpip 5555` over the cable from an unrooted phone. `droid` has `DROID_REMOTE=1` for it.
