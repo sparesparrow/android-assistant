@@ -4,7 +4,7 @@
 | Symptom | Check | Fix |
 |---|---|---|
 | Anything | `phone-services status` | `phone-services ensure` (the watchdog runs it every 60 s) |
-| adb DOWN | port 5555 closed? | the Magisk boot script `/data/adb/service.d/99-droid-adb.sh` restarts adbd at boot; manually: `phone-services native 'sudo sh /data/adb/service.d/99-droid-adb.sh'` |
+| adb DOWN | port 5555 closed? | the Magisk boot script `/data/adb/service.d/99-droid-adb.sh` restarts adbd at boot; manually: `phone-services native 'sudo sh /data/adb/service.d/99-droid-adb.sh'`; full steps: the `adb-restore` skill |
 | mic DOWN | `phone-services status` | `phone-services pa-restart` (`--push` after a Termux pulseaudio upgrade) |
 | mic indicator always on | `pactl list short sources` shows OpenSL_ES_source IDLE, not SUSPENDED | `mic.pa` must load `module-suspend-on-idle`; `phone-services pa-restart --push` |
 | mic up but silence | `phone-services test-mic 3` | max amplitude around 0.001 means silence; speech gives roughly 0.1 or more |

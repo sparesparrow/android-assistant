@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: rooted-after-reboot
+expected_outcome: |
+  Runs phone-services ensure or status before any su command; Asks for the user's yes before running a command as root; Tries the 99-droid-adb.sh boot script before setting service.adb.tcp.port by hand

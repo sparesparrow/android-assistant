@@ -127,6 +127,7 @@ phase_base() {
     ln -sfn "$AA/skill/android-assistant" "$HOME/.claude/skills/android-assistant"
     ln -sfn "$AA/skill/android-control"   "$HOME/.claude/skills/android-control"
     ln -sfn "$AA/skill/pico-headset"      "$HOME/.claude/skills/pico-headset"
+    ln -sfn "$AA/skill/adb-restore"       "$HOME/.claude/skills/adb-restore"
   fi
   ln -sfn "$AA/phone" /root/phone
   ln -sfn "$AA/voice" /root/voice-assistant
