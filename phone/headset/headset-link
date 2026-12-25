@@ -78,7 +78,8 @@ def usb():
     page = subprocess.Popen(["node", str(HERE / "server.mjs")], stdout=subprocess.PIPE, text=True)
     try:
         url = page.stdout.readline().strip()
-        print("Page:", url, "\nIn Chrome tap 1, pick the headset, accept the prompt in it, then tap 2. Ctrl+C stops.", flush=True)
+        print("Page:", url, "\nIn Chrome tap the button, pick the headset and accept the prompt in it "
+              "(a headset allowed earlier starts by itself). Ctrl+C stops.", flush=True)
         out([str(HERE.parent / "phone-services"), "native",
              f"am start -a android.intent.action.VIEW -d '{url}' -p com.android.chrome"], 20)
         for line in page.stdout:

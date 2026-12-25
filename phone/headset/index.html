@@ -2,8 +2,7 @@
 <title>Headset: adb over the network</title>
 <style>body{font:17px system-ui;margin:20px;max-width:600px}button{font:inherit;padding:14px 18px;margin:6px 0;display:block;width:100%}pre{white-space:pre-wrap;background:#eee;color:#111;padding:12px}</style>
 <h2>Headset: turn on adb over the network</h2>
-<button id="c">1. Connect the headset over USB</button>
-<button id="t" disabled>2. Turn on port 5555</button>
+<button id="c">Turn on port 5555</button>
 <button id="a">Not in the list? Show every USB device</button>
 <pre id="l"></pre>
 <script type="module">
@@ -12,14 +11,24 @@ const $=i=>document.getElementById(i),q=location.search;
 const post=(p,b)=>fetch(p+q,{method:'POST',body:b}).then(r=>{if(!r.ok)throw new Error(p+' '+r.status);return r});
 const log=s=>{$('l').textContent+=s+'\n';post('/log',s).catch(()=>{})};
 const api={sign:async t=>new Uint8Array(await(await post('/sign',t)).arrayBuffer()),pubkey:async()=>new Uint8Array(await(await post('/pubkey')).arrayBuffer())};
-let adb;
-const run=f=>async()=>{try{await f()}catch(e){log('ERROR '+e.name+': '+e.message)}};
+let busy=false,done=false;
+const run=f=>async()=>{if(busy){log('Still busy with the headset. Reload the page to start over.');return}busy=true;try{await f()}catch(e){log('ERROR '+e.name+': '+e.message)}busy=false};
 if(!navigator.usb)log('ERROR: no WebUSB here, open this page in Chrome.');else log('Page ready.');
-$('c').onclick=run(async()=>{
-  const d=await navigator.usb.requestDevice({filters:[{classCode:0xff,subclassCode:0x42,protocolCode:1}]});
+const isAdb=d=>d.configurations.some(c=>c.interfaces.some(i=>i.alternates.some(a=>
+  a.interfaceClass===0xff&&a.interfaceSubclass===0x42&&a.interfaceProtocol===1)));
+async function turnOn(d){
   log('Selected: '+d.manufacturerName+' '+d.productName);
-  adb=new Adb(d,api,log);log('Connected: '+await adb.start());$('t').disabled=false;});
-$('t').onclick=run(async()=>{$('t').disabled=true;log('Reply: '+await adb.service('tcpip:5555'));});
+  try{
+    const adb=new Adb(d,api,log);log('Connected: '+await adb.start());
+    const reply=await adb.service('tcpip:5555');done=reply.includes('restarting in TCP mode');log('Reply: '+reply);
+  }finally{await d.close().catch(()=>{})} // never keep the headset claimed, another tab or run needs it
+}
+$('c').onclick=run(async()=>turnOn(await navigator.usb.requestDevice({filters:[{classCode:0xff,subclassCode:0x42,protocolCode:1}]})));
+// Chrome remembers a headset allowed earlier: it needs no tap, now or when it is plugged in.
+// Once it worked, stay quiet: adbd restarts, the headset reappears on USB and the server is gone.
+const turnOnKnown=run(async()=>{if(done)return;const d=(await navigator.usb.getDevices()).find(isAdb);if(d)await turnOn(d)});
+const auto=()=>{if(!busy)turnOnKnown()}; // a replug during a run is not a tap: no "Still busy" message
+if(navigator.usb){navigator.usb.addEventListener('connect',auto);auto();}
 $('a').onclick=run(async()=>{const d=await navigator.usb.requestDevice({filters:[]});
   log('Device: '+d.manufacturerName+' '+d.productName+' '+d.vendorId.toString(16)+':'+d.productId.toString(16)+' classes '+
   (d.configuration?.interfaces||[]).map(i=>[i.alternate.interfaceClass,i.alternate.interfaceSubclass,i.alternate.interfaceProtocol].join('/')).join(', '));});

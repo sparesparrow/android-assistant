@@ -43,8 +43,8 @@ DROID_REMOTE=1 DROID_SERIAL=$(cat /root/phone/state/headset-serial) ~/.claude/sk
 1. `/root/android-assistant/phone/headset/headset-link` tries the last address, then the phone's own networks.
    If the address changed, start a new session: the server reads it once.
 2. Still closed (expect it after a headset reboot): the user connects the cable, then
-   `headset-link --usb` opens a page in Chrome on the phone. The user taps 1, picks the headset, accepts the
-   prompt in it, then taps 2. It is done when the page says "restarting in TCP mode".
+   `headset-link --usb` opens a page in Chrome on the phone. The user taps the button, picks the headset and accepts the
+   prompt in it; a headset Chrome already allowed starts without a tap. It is done when the page says "restarting in TCP mode".
 3. The page does not list the headset: the phone is not the USB host. Phone Settings > Connected devices >
    USB must say "controlled by This device"; replug or turn the cable if it does not switch.
 4. No ADB interface: on the headset, Settings > General > About, tap Software Version 7 times, then
