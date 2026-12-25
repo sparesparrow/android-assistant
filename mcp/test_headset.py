@@ -102,7 +102,7 @@ def test_webusb_page_against_a_simulated_adbd(tmp_path):
 def test_webusb_page_releases_the_headset():
     p = subprocess.run(["node", str(HEADSET / "test-page.mjs")], capture_output=True, text=True, timeout=40)
     assert p.returncode == 0, p.stdout + p.stderr
-    assert p.stdout.count("PASS") == 3
+    assert p.stdout.count("PASS") == 6
 
 
 def test_skill_and_plugin_match_the_server(tmp_path):

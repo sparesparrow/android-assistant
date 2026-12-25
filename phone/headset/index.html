@@ -26,7 +26,8 @@ async function turnOn(d){
 $('c').onclick=run(async()=>turnOn(await navigator.usb.requestDevice({filters:[{classCode:0xff,subclassCode:0x42,protocolCode:1}]})));
 // Chrome remembers a headset allowed earlier: it needs no tap, now or when it is plugged in.
 // Once it worked, stay quiet: adbd restarts, the headset reappears on USB and the server is gone.
-const auto=run(async()=>{if(done)return;const d=(await navigator.usb.getDevices()).find(isAdb);if(d)await turnOn(d)});
+const turnOnKnown=run(async()=>{if(done)return;const d=(await navigator.usb.getDevices()).find(isAdb);if(d)await turnOn(d)});
+const auto=()=>{if(!busy)turnOnKnown()}; // a replug during a run is not a tap: no "Still busy" message
 if(navigator.usb){navigator.usb.addEventListener('connect',auto);auto();}
 $('a').onclick=run(async()=>{const d=await navigator.usb.requestDevice({filters:[]});
   log('Device: '+d.manufacturerName+' '+d.productName+' '+d.vendorId.toString(16)+':'+d.productId.toString(16)+' classes '+
