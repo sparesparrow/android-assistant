@@ -10,7 +10,7 @@
 # phone services already up there. Otherwise a fresh `proot-distro login` runs it.
 agent=${1:-}; origin=${2:-tasker}
 case $agent in ''|*[!a-z0-9-]*) echo "usage: claude-agent <agent> [origin] < prompt" >&2; exit 2 ;; esac
-case $origin in tasker|shell|ssh) ;; *) origin=tasker ;; esac
+case $origin in tasker|join|shell|ssh) ;; *) origin=tasker ;; esac
 PORT=${PROOT_SSH_PORT:-8023}
 KEY=$HOME/.ssh/proot_agent_ed25519
 LOG=$HOME/.termux/tasker/claude-agent.log
