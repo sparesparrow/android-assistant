@@ -104,7 +104,8 @@ def test_open_relinks_and_quotes_the_url_for_the_headset_shell(opener):
 
 
 @pytest.mark.parametrize("args", [[], ["file:///sdcard/x"], ["intent:#Intent;end"], ["https://a b"],
-                                  ["https://a\nreboot"], ["https://a", "https://b"]])
+                                  ["https://a\nreboot"], ["https://a", "https://b"],
+                                  ["httpſ://a"], ["https://ı.example"]])
 def test_open_refuses_anything_but_one_web_url(opener, args):
     assert opener.main(args).startswith("usage:")
     assert opener.calls == []
@@ -116,6 +117,13 @@ def test_open_reports_a_dead_link_and_an_am_error(opener):
     assert len(opener.calls) == 1
     opener.replies.update({"headset-link": (0, ""), "adb": (0, "Error: Activity not started")})
     assert "did not open" in opener.main(["https://a"])
+    opener.replies["adb"] = (1, "adb: device offline")
+    assert "device offline" in opener.main(["https://a"])
+
+
+def test_open_succeeds_when_only_the_url_says_error(opener):
+    opener.replies["adb"] = (0, "Starting: Intent { dat=https://a/ErrorPage }")
+    assert opener.main(["https://a/ErrorPage"]) is None
 
 
 @pytest.mark.skipif(not (shutil.which("node") and shutil.which("openssl")), reason="needs node and openssl")

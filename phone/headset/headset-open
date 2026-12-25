@@ -15,7 +15,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 STATE = Path(os.environ.get("ASSISTANT_STATE", HERE.parent / "state"))
 SAVED = STATE / "headset-serial"
-URL = re.compile(r"https?://[!-~]+", re.IGNORECASE)
+URL = re.compile(r"https?://[!-~]+", re.IGNORECASE | re.ASCII)  # ASCII: else ſ and K match [!-~]
 
 
 def run(cmd, timeout):
@@ -36,7 +36,7 @@ def main(argv):
     rc, msg = run(["adb", "-s", serial, "shell",
                    "am start -a android.intent.action.VIEW -d " + shlex.quote(argv[0])], 30)
     # am exits 0 even when nothing can open the address
-    if rc != 0 or "Error" in msg:
+    if rc != 0 or re.search(r"^Error", msg, re.MULTILINE):  # not an "Error" inside the echoed URL
         return f"headset-open: the headset did not open it: {msg}"
     print("opened on", serial)
 
