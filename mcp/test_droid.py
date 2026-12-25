@@ -180,3 +180,14 @@ def test_local_input_has_no_display_argument(d, monkeypatch):
     d.cmd_tap(["1", "2"])
     d.cmd_swipe(["up"])
     assert cmds == ["input tap 1 2", "input swipe 540 1600 540 600 300"]
+
+
+@pytest.mark.parametrize("target", ["a:;reboot${IFS};#", "tel:+420123456789", "geo:0,0?q=x", "com.x;reboot"])
+def test_open_never_hands_the_shell_an_unquoted_target(d, monkeypatch, target):
+    cmds = []
+    monkeypatch.setattr(d, "sh_prefix", lambda: ("adb", lambda c: cmds.append(c) or ["true"]))
+    monkeypatch.setattr(d, "sh", lambda c, *a, **k: cmds.append(c) or "")
+    d.cmd_open([target])
+    (cmd,) = cmds
+    assert d.quote(target) in cmd
+    assert cmd.startswith("am start " if ":" in target else "monkey -p ")

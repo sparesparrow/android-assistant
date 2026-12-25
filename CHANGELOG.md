@@ -9,6 +9,8 @@ tarball, the two skill bundles and `SHA256SUMS`.
 ## [Unreleased]
 
 ### Fixed
+- `droid open` (the `open` tool) no longer passes a target such as `a:;command` unquoted to the
+  device shell, and `tel:` and `geo:` links now open instead of being treated as package names.
 - `phone-services` honours `DROID_SERIAL`: it probes and connects to that address instead of always
   `127.0.0.1:5555`, so an unrooted phone on Wireless debugging is no longer reported as down.
 - The Tasker export in `notebook_export.py` honours `DROID_SERIAL` too.
