@@ -39,6 +39,7 @@ echo "termux.properties and .bashrc blocks written"
 
 install_dir "$SRC/shortcuts" "$HOME/.shortcuts"
 install_dir "$SRC/shortcuts/tasks" "$HOME/.shortcuts/tasks"
+install_dir "$SRC/tasker" "$HOME/.termux/tasker"
 install_dir "$SRC/boot" "$HOME/.termux/boot"
 # Termux:Tasker refuses a scripts dir other apps could write to
 chmod 700 "$HOME/.termux/tasker" "$HOME"/.termux/tasker/* 2>/dev/null || true

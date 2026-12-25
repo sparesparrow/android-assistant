@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Build the Tasker project "Claude Join": task "Join Agent", which starts a phone agent from a
-text pushed through Join, as one .prj.xml for Tasker's own importer (import-claude-join.sh).
+"""Build the Tasker project "Claude Join": tasks that a text pushed through Join starts ("Join
+Agent" runs a phone agent, "Join Remote Control" starts Claude Code Remote Control), as one .prj.xml for Tasker's own importer (import-claude-join.sh).
 
   agent:=:<name>:=:<prompt>          e.g.  agent:=:gemini:=:What changed in Android 16? +Search
+  rc:=:start                         this exact text, nothing else
 
   build-claude-join.py OUT.prj.xml      real build
   build-claude-join.py --dry-run        XML to stdout
 
-The profile that calls the task (Join's "received push" event) is made in Tasker's UI
-(docs/join-agent.md): its XML is not hand-written here.
+The profiles that call the tasks (Join's "received push" event) are made in Tasker's UI
+(docs/join-agent.md): their XML is not hand-written here.
 
-The task takes only the names in agents/*.md, and hands the prompt to the same Termux
+"Join Agent" takes only the names in agents/*.md, and hands the prompt to the same Termux
 agent-<name> script as the "Agent <name>" tasks, on stdin. The pushed text never reaches a
 command line. Whoever can push to this phone through Join can task an agent. No token or
 secret is in this XML.
@@ -35,6 +36,9 @@ javascriptlet = agents_project.javascriptlet
 PROJECT = "Claude Join"
 TASK = "Join Agent"
 TASK_ID = 9401
+RC_TASK = "Join Remote Control"
+RC_TASK_ID = 9402
+RC_TEXT = "rc:=:start"
 TIME = "1794800000000"
 # Local variables that can hold the pushed text, without the %: Join's event variables, then
 # %par1 (Perform Task). The first one that starts with "agent:=:" is used.
@@ -65,18 +69,38 @@ def js_dispatch(names: list[str]) -> str:
         "})();\n")
 
 
+def js_remote_control() -> str:
+    path = f"{agents_project.TERMUX_TASKER}/remote-control"
+    reads = "".join(f"  if (typeof {f} !== 'undefined') seen.push(String({f}));\n" for f in FIELDS)
+    return (
+        "(function () {\n"
+        "  var seen = [];\n"
+        f"{reads}"
+        f"  if (seen.indexOf({json.dumps(RC_TEXT)}) < 0) {{\n"
+        f"    flash({json.dumps(RC_TASK + ': no ' + RC_TEXT + ' text')}); return;\n"
+        "  }\n"
+        "  sendIntent('com.termux.RUN_COMMAND', 'service', 'com.termux',\n"
+        "    'com.termux.app.RunCommandService', 'none', '', '',\n"
+        f"    [{json.dumps('com.termux.RUN_COMMAND_PATH:' + path)},\n"
+        "     'com.termux.RUN_COMMAND_BACKGROUND:true']);\n"
+        "  flash('Claude Remote Control: starting…');\n"
+        "})();\n")
+
+
 def build(names: list[str]) -> ET.Element:
     root = ET.Element("TaskerData", sr="", dvi="1", tv="6.7.6-beta")
     proj = sub(root, "Project", sr="proj0", ve="2")
     sub(proj, "cdate", TIME)
     sub(proj, "id", str(uuid.uuid5(uuid.NAMESPACE_URL, "claude-join-tasker-project")))
     sub(proj, "name", PROJECT)
-    sub(proj, "tids", str(TASK_ID))
-    t = sub(root, "Task", sr=f"task{TASK_ID}")
-    for tag, val in (("cdate", TIME), ("edate", TIME), ("id", TASK_ID), ("nme", TASK),
-                     ("pri", "100")):
-        sub(t, tag, val)
-    javascriptlet(t, 0, js_dispatch(names), 15)
+    sub(proj, "tids", f"{TASK_ID},{RC_TASK_ID}")
+    for tid, name, code in ((TASK_ID, TASK, js_dispatch(names)),
+                            (RC_TASK_ID, RC_TASK, js_remote_control())):
+        t = sub(root, "Task", sr=f"task{tid}")
+        for tag, val in (("cdate", TIME), ("edate", TIME), ("id", tid), ("nme", name),
+                         ("pri", "100")):
+            sub(t, tag, val)
+        javascriptlet(t, 0, code, 15)
     return root
 
 
@@ -92,7 +116,7 @@ def main(argv=None):
     if not a.out or not a.out.endswith(".prj.xml"):
         ap.error("need OUT ending in .prj.xml (Tasker's importer goes by the extension)")
     Path(a.out).write_text(xml)
-    print(f"wrote {a.out}: task {TASK}")
+    print(f"wrote {a.out}: tasks {TASK}, {RC_TASK}")
     return 0
 
 

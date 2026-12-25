@@ -1,5 +1,6 @@
 #!/bin/bash
-# Import the Tasker project "Claude Join" (task "Join Agent": a Join push starts a phone agent).
+# Import the Tasker project "Claude Join" (a Join push starts a phone agent, or Remote Control).
+# Run phone/termux/setup-termux.sh first too: it installs the remote-control script.
 # Run assistant/agents/install.sh first: it installs the Termux scripts the task calls.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)

@@ -15,6 +15,7 @@ idempotent: managed blocks (`>>> name >>>` … `<<< name <<<`) are replaced, not
 | extra keys, 10 000 scrollback rows, `allow-external-apps` (Tasker `RUN_COMMAND`) | `~/.termux/termux.properties` |
 | native sshd on 127.0.0.1:8022, `deb`/`aa` aliases | `~/.bashrc` |
 | Termux:Widget shortcuts (`Claude`, `Remote-control`, `Debian`, `Phone-status`, `Update-termux`, background `tasks/Ensure-phone-services`) | `~/.shortcuts` |
+| Tasker target `remote-control` (starts Remote Control, see `docs/join-agent.md`) | `~/.termux/tasker` |
 | Termux:Boot script: wake lock, sshd, `phone-services watch` | `~/.termux/boot` |
 | `~/debian-rootfs`, `~/android-assistant` links | visible in Android's Files app under Termux (its DocumentsProvider shows `$HOME`) |
 
