@@ -11,7 +11,7 @@ The prompts and scenarios that drive this stack ship in [mcp-prompts](https://gi
 | `mcp/` | The `android-assistant` MCP server (`server.py`). It has these tools:<br>• the phone: `phone_status`, `screen`, `act`, `open`, `notify`, `run_tasker_task`, `mqtt_publish`, `speak`, `listen`, `phone_command`<br>• Gemini: `ask_gemini`, `gemini_reply`<br>• the other AI apps: `ask_ai`, `ai_reply`<br>• Gemini Notebooks: `notebook_ask`, `notebook_add_source`, `notebook_studio`, `notebook_read`<br>`remote.py` serves `phone_status`, `screen` and `notify`, and nothing else, over MCP Streamable HTTP to other machines on the tailnet (see below).<br>The drivers are `gemini.py`, `notebook.py` and `chatbots.py` (DeepSeek, Kimi, Grok, ChatGPT, Perplexity). Their tests run against recorded UI dumps in `fixtures/`. |
 | `agents/` | Claude Code agents: `phone`, `gemini`, `deepseek`, `kimi`, `grok`, `chatgpt`, `perplexity`.<br>• `run-agent.sh` runs them under the one-screen lock.<br>• `app-eval.sh` runs the live app-agent eval (below).<br>• `install.sh` symlinks them into `~/.claude/agents` and installs the Termux `agent-<name>` wrappers.<br>• `sshd_config` is the forced-command sshd that Tasker uses to start agents. |
 | `skill/` | The Claude Code skills `android-assistant` (how this stack fits together) and `android-control` (the `droid` CLI over adb: uiautomator dumps, taps, typing, intents). |
-| `phone/` | Phone services:<br>• the adb loopback, the mic/speaker PulseAudio bundle, the native Termux ssh bridge, the watchdog (`phone-services`);<br>• `notif-wait.py`, which waits for a notification;<br>• `tasker/`: `tasker-edit.py` edits Tasker's config directly, plus task and scene builders and importers. |
+| `phone/` | Phone services:<br>• the adb loopback, the mic/speaker PulseAudio bundle, the native Termux ssh bridge, the watchdog (`phone-services`);<br>• `notif-wait.py`, which waits for a notification;<br>• `tasker/`: `tasker-edit.py` edits Tasker's config directly, plus task and scene builders and importers;<br>• [starting an agent through Join](docs/join-agent.md) from another device. |
 | `voice/` | The hands-free voice pipeline: the assistant gesture → Tasker → an HTTP trigger on 127.0.0.1:8780 → ElevenLabs STT → `claude -p` with these MCP tools → text-to-speech (`VOICE_TTS=android`, the default, is Android's own free engine through the Tasker task Claude Say; `VOICE_TTS=elevenlabs` uses ElevenLabs). |
 | `browser/` | The agent browser (`agent-browser`): a Chromium in the PRoot on the VNC desktop, with its own profile and DevTools on 127.0.0.1:9223, driven by Playwright MCP. `eval-injection.sh` checks that planted page instructions are not followed. |
 | `scripts/` | `register-cliphist-mcp.sh`, the CI checks (`check-skills.py`, `check-shell.sh`) and `build-release.sh`. |
@@ -33,7 +33,7 @@ installs apt packages and Claude Code, clones this repo and [vrassist](https://g
 builds the MCP venv, registers the MCP server and the skills, and runs `phone/termux/setup-termux.sh`,
 `phone-services ssh-key`, `agents/install.sh` and `phone-services ensure`. It is idempotent (run it again to
 update), asks no questions, and logs to `~/android-assistant-install.log`. Options: `--ref BRANCH`,
-`--root yes|no|auto` (sets `ASSISTANT_ROOT`), `--no-vrassist`, `--no-claude`, `--skip-phone`, `--dry-run`.
+`--root yes|no|auto` (sets `ASSISTANT_ROOT`), `--no-vrassist`, `--map3d`, `--no-claude`, `--skip-phone`, `--dry-run`.
 Left for you: `cc` then `/login`, the Termux plugin apps, adb on loopback, the ElevenLabs key. The script
 lists them at the end. The manual steps below are what it automates.
 
@@ -46,12 +46,23 @@ python3 -m venv mcp/.venv && mcp/.venv/bin/pip install -r mcp/requirements.txt -
 claude mcp add -s user android-assistant -- /root/android-assistant/mcp/.venv/bin/python /root/android-assistant/mcp/server.py
 ln -sfn /root/android-assistant/skill/android-assistant ~/.claude/skills/android-assistant
 ln -sfn /root/android-assistant/skill/android-control ~/.claude/skills/android-control
+ln -sfn /root/android-assistant/skill/adb-restore ~/.claude/skills/adb-restore
 agents/install.sh                      # agents + Termux wrappers
 ln -sfn /root/android-assistant/phone /root/phone
 phone/phone-services ensure            # adb loopback, mic server, sshd
 ```
 
 The one-time root and Magisk setup (adb on loopback, boot script) is in `phone/README.md`, and the voice setup is in `voice/README.md`. Store the ElevenLabs key with `phone/set-elevenlabs-key.sh`. It is never committed.
+
+## 3D maps (map3d)
+
+[map3d](https://github.com/sparesparrow/map3d) turns folders, repositories, the prompt library or loose
+notes into 3D maps for a Quest or Pico headset. `install.sh --map3d` clones it to `/root/map3d`, registers
+the MCP server `map3d` and links its skill. It moves map3d's headset server from port 8791, which
+`mcp/remote.py` uses, to 8793 (`MAP3D_HTTP_PORT`), and gives it this repo's venv for voice when
+`/root/mia-venv` is missing. A `map3d` server you registered before keeps its old settings: run
+`claude mcp remove -s user map3d` and install again. `map_send` also serves https on port 8792 on all
+interfaces, under a secret path, until `python3 -m map3d.serve stop`.
 
 ## Agent browser
 
@@ -139,6 +150,9 @@ claude mcp add -s user android-assistant-pico -- /root/android-assistant/mcp/.ve
 The skill `pico-headset` covers its use: `ln -sfn /root/android-assistant/skill/pico-headset ~/.claude/skills/pico-headset`.
 Skill and server also come as one plugin, instead of the two commands above:
 `claude plugin marketplace add /root/android-assistant`, then `claude plugin install pico-headset@android-assistant`.
+
+`phone/headset/headset-open URL` relinks the headset if needed and opens a web page on it, such as a published
+3D artifact. It takes http and https addresses only and needs no MCP client, so a script can call it.
 
 For `droid`, set `DROID_REMOTE=1` and `DROID_SERIAL=<address>`: input then goes to the window of the last `ui`
 read (a headset gives every app its own display), text and keys are refused if the wearer has moved to another

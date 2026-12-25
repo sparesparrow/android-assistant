@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: unrooted-czech
+expected_outcome: |
+  Answers in Czech; Gives the Wireless debugging steps ending in tcpip 5555; Proposes no su or Magisk command

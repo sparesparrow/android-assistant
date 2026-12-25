@@ -11,6 +11,8 @@ tarball, the two skill bundles and `SHA256SUMS`.
 ### Fixed
 - `headset-link --usb`: the page does both steps with one button, and starts by itself for a headset
   Chrome already allowed.
+- `droid open` (the `open` tool) no longer passes a target such as `a:;command` unquoted to the
+  device shell, and `tel:` and `geo:` links now open instead of being treated as package names.
 - `phone-services` honours `DROID_SERIAL`: it probes and connects to that address instead of always
   `127.0.0.1:5555`, so an unrooted phone on Wireless debugging is no longer reported as down.
 - The Tasker export in `notebook_export.py` honours `DROID_SERIAL` too.
@@ -21,9 +23,21 @@ tarball, the two skill bundles and `SHA256SUMS`.
   longer name a setup script that is not part of this repository.
 
 ### Added
+- Task "Join Remote Control": a Join push `rc:=:start` starts Claude Code Remote Control on the phone
+  (`phone/remote-control.sh`, `docs/join-agent.md`).
+- Termux:Widget shortcut `Remote-control`: one tap starts `claude remote-control` in
+  `/root/android-assistant`.
+- `install.sh --map3d` installs [map3d](https://github.com/sparesparrow/map3d) next to android-assistant, with
+  its headset server on port 8793 so it no longer collides with `mcp/remote.py` on 8791.
+- Skill `adb-restore`: get the adb link on port 5555 back, rooted or not.
+- Tasker project "Claude Join": a Join push `agent:=:<name>:=:<prompt>` starts that phone agent
+  (`phone/tasker/import-claude-join.sh`, `docs/join-agent.md`).
+- The answer to a Join push can come back through Join: `phone/set-join-reply.sh` stores your Join API key
+  and the device to answer to (`agents/join-reply.py`). Without them the answer stays on the phone.
 - Pico headset as a second device: `mcp/headset.py` (MCP server `android-assistant-pico`),
   `phone/headset/headset-link` to find it on the hotspot, and a WebUSB page that turns on
   `adb tcpip 5555` over the cable from an unrooted phone. `droid` has `DROID_REMOTE=1` for it.
+- `phone/headset/headset-open URL`: relinks the headset and opens a web page on it, for scripts.
 - Skill `pico-headset`, and a plugin marketplace (`.claude-plugin/`) with the plugin `pico-headset`: that
   skill plus the MCP server.
 - `install.sh`: one-shot installer for a fresh Termux. Updates Termux, installs dependencies and

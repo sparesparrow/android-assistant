@@ -31,6 +31,12 @@ Tasker task "Agent gemini"
 
 The prompt never touches a command line (stdin all the way), so quoting cannot break it.
 
+## From another device (Join)
+
+Project "Claude Join" (`phone/tasker/import-claude-join.sh`): a Join push
+`agent:=:<name>:=:<prompt>` runs that agent through `join-<name>`, and `join-reply.py` can send
+the answer back to one device. Setup and safety: `docs/join-agent.md`.
+
 ## Install / repair
 
 ```bash
