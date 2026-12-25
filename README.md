@@ -150,6 +150,9 @@ The skill `pico-headset` covers its use: `ln -sfn /root/android-assistant/skill/
 Skill and server also come as one plugin, instead of the two commands above:
 `claude plugin marketplace add /root/android-assistant`, then `claude plugin install pico-headset@android-assistant`.
 
+`phone/headset/headset-open URL` relinks the headset if needed and opens a web page on it, such as a published
+3D artifact. It takes http and https addresses only and needs no MCP client, so a script can call it.
+
 For `droid`, set `DROID_REMOTE=1` and `DROID_SERIAL=<address>`: input then goes to the window of the last `ui`
 read (a headset gives every app its own display), text and keys are refused if the wearer has moved to another
 window, and URLs open on the headset. Non-ASCII text cannot be typed there.

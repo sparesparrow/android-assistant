@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""headset-open URL: relink the headset if needed and open a web page (for example a 3D artifact) on it.
+
+One command for callers without the MCP tools, such as a script or a Tasker task. The URL may come from
+a message, so only http(s) is accepted and it is quoted for the headset's shell. Opening a page takes
+focus from the window the wearer is using.
+"""
+import os
+import re
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+STATE = Path(os.environ.get("ASSISTANT_STATE", HERE.parent / "state"))
+SAVED = STATE / "headset-serial"
+URL = re.compile(r"https?://[!-~]+", re.IGNORECASE | re.ASCII)  # ASCII: else ſ and K match [!-~]
+
+
+def run(cmd, timeout):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, (p.stdout + p.stderr).strip()
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return 1, str(exc)
+
+
+def main(argv):
+    if len(argv) != 1 or not URL.fullmatch(argv[0]):
+        return "usage: headset-open URL (http or https, no spaces or non-ASCII characters)"
+    rc, msg = run([str(HERE / "headset-link")], 120)
+    if rc != 0:
+        return msg
+    serial = SAVED.read_text().strip()
+    rc, msg = run(["adb", "-s", serial, "shell",
+                   "am start -a android.intent.action.VIEW -d " + shlex.quote(argv[0])], 30)
+    # am exits 0 even when nothing can open the address
+    if rc != 0 or re.search(r"^Error", msg, re.MULTILINE):  # not an "Error" inside the echoed URL
+        return f"headset-open: the headset did not open it: {msg}"
+    print("opened on", serial)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

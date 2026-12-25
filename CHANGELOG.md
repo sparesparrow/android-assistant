@@ -35,6 +35,7 @@ tarball, the two skill bundles and `SHA256SUMS`.
 - Pico headset as a second device: `mcp/headset.py` (MCP server `android-assistant-pico`),
   `phone/headset/headset-link` to find it on the hotspot, and a WebUSB page that turns on
   `adb tcpip 5555` over the cable from an unrooted phone. `droid` has `DROID_REMOTE=1` for it.
+- `phone/headset/headset-open URL`: relinks the headset and opens a web page on it, for scripts.
 - Skill `pico-headset`, and a plugin marketplace (`.claude-plugin/`) with the plugin `pico-headset`: that
   skill plus the MCP server.
 - `install.sh`: one-shot installer for a fresh Termux. Updates Termux, installs dependencies and
