@@ -21,6 +21,9 @@ tarball, the two skill bundles and `SHA256SUMS`.
 ### Added
 - Tasker project "Claude Join": a Join push `agent:=:<name>:=:<prompt>` starts that phone agent
   (`phone/tasker/import-claude-join.sh`, `docs/join-agent.md`).
+- `install.sh --map3d` installs [map3d](https://github.com/sparesparrow/map3d) next to android-assistant, with
+  its headset server on port 8793 so it no longer collides with `mcp/remote.py` on 8791.
+- Skill `adb-restore`: get the adb link on port 5555 back, rooted or not.
 - Pico headset as a second device: `mcp/headset.py` (MCP server `android-assistant-pico`),
   `phone/headset/headset-link` to find it on the hotspot, and a WebUSB page that turns on
   `adb tcpip 5555` over the cable from an unrooted phone. `droid` has `DROID_REMOTE=1` for it.
