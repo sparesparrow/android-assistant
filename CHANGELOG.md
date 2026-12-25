@@ -19,6 +19,7 @@ tarball, the two skill bundles and `SHA256SUMS`.
   longer name a setup script that is not part of this repository.
 
 ### Added
+- Skill `adb-restore`: get the adb link on port 5555 back, rooted or not.
 - Pico headset as a second device: `mcp/headset.py` (MCP server `android-assistant-pico`),
   `phone/headset/headset-link` to find it on the hotspot, and a WebUSB page that turns on
   `adb tcpip 5555` over the cable from an unrooted phone. `droid` has `DROID_REMOTE=1` for it.

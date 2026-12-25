@@ -46,6 +46,7 @@ python3 -m venv mcp/.venv && mcp/.venv/bin/pip install -r mcp/requirements.txt -
 claude mcp add -s user android-assistant -- /root/android-assistant/mcp/.venv/bin/python /root/android-assistant/mcp/server.py
 ln -sfn /root/android-assistant/skill/android-assistant ~/.claude/skills/android-assistant
 ln -sfn /root/android-assistant/skill/android-control ~/.claude/skills/android-control
+ln -sfn /root/android-assistant/skill/adb-restore ~/.claude/skills/adb-restore
 agents/install.sh                      # agents + Termux wrappers
 ln -sfn /root/android-assistant/phone /root/phone
 phone/phone-services ensure            # adb loopback, mic server, sshd
