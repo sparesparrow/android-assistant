@@ -443,8 +443,7 @@ def test_adb_connect_does_not_leak_the_lock_fds(ps):
                    'case "$*" in *"shell true") exit 1;; esac\n')
     ps("ensure", STUB_PORTS="5555 4713", STUB_PA_UP="1", STUB_VA_UP="1")
     assert "adb connect 127.0.0.1:5555" in ps.calls()
-    leaks = ps.dir / "leaks.log"
-    assert not [l for l in (leaks.read_text().splitlines() if leaks.exists() else []) if l.startswith("connect")]
+    assert not (ps.dir / "leaks.log").exists()  # any earlier adb call would start the server too
 
 
 def test_va_start_runs_the_interpreter_va_python_picks(ps):

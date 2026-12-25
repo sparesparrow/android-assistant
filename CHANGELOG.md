@@ -9,7 +9,7 @@ tarball, the two skill bundles and `SHA256SUMS`.
 ## [Unreleased]
 
 ### Fixed
-- `phone-services` no longer lets the adb server it forks inherit and hold the `ensure`/`watch` locks.
+- `phone-services` no longer lets the adb server it forks inherit and hold the `ensure`/`watch` locks. An adb server that is already running keeps them until `adb kill-server`.
 - `phone-services` starts the voice HTTP trigger with the interpreter `voice/pyenv.sh` picks, not only
   `/root/mia-venv`.
 - `phone-services` honours `DROID_SERIAL`: it probes and connects to that address instead of always
